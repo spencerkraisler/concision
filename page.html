@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Concision</title>
+<meta name="claude:search" content="Concision, a digital evolution lab in the style of Avida-ED. Self-copying programs in Avida's 26-letter assembly language live on a 100 by 100 dish, mutate as they copy, and earn speed for computing logic functions on a ladder from ECHO to 3-input parity. Tap a cell to step through its program instruction by instruction.">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lab instrument. IDEA: Avida-ED's dish and organism viewer on a phone.
+   PICTURE: the dish. COLOUR/TYPE: white/deep teal, teal ramp, Instrument Sans + JetBrains Mono. LAYOUT: tabs, fixed run bar. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1516);--card:light-dark(#f4f5f1,#152123);--ink:light-dark(#122022,#e7efed);--mut:light-dark(#566566,#97a7a7);--line:light-dark(#dfe2dc,#26363a);--done:light-dark(#0b7f86,#3cc7c9);--off:#e1474e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Instrument Sans',system-ui,sans-serif;padding-bottom:90px;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:0 16px}
+h1{font-size:34px;line-height:1.05;margin:20px 0 4px}h2{font-size:19px;margin:16px 0 6px}
+.sub{color:var(--mut);font-size:15px;margin:0 0 10px}.sx{font-size:14px;margin:-2px 0 8px;line-height:1.35}.mono{font-family:'JetBrains Mono',monospace}
+button{font:600 15px 'Instrument Sans',sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:999px;min-height:44px;padding:0 14px;cursor:pointer}
+.seg{display:flex;background:var(--card);border-radius:999px;padding:4px;gap:4px}.seg button{flex:1;border:0;background:transparent;min-height:40px;padding:0 6px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0}.tabs .seg button{font-size:13px;padding:0 4px;flex:1 1 auto}
+#mode button{font-size:13px;padding:0 3px;flex:1 1 auto}
+[hidden]{display:none!important}
+canvas{display:block;width:100%}
+#dish{width:100%;aspect-ratio:1;border-radius:12px;background:var(--card);display:block}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
+.stat{background:var(--card);border-radius:10px;padding:6px 8px}.stat b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.stat span{font-size:13px;color:var(--mut)}
+.lad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.lad button{border-radius:10px;min-height:52px;padding:4px 6px;display:flex;flex-direction:column;align-items:flex-start;line-height:1.15}
+.lad b{font:700 13px 'JetBrains Mono',monospace}.lad span{font-size:13px;color:var(--mut)}
+.lad .has{border-color:var(--done)}.lad .has b{color:var(--done)}
+.lad button[aria-pressed=true]{background:var(--done)}.lad button[aria-pressed=true] *{color:var(--bg)!important}
+.tape{font:600 14px/1 'JetBrains Mono',monospace;background:var(--card);border-radius:12px;padding:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(20px,1fr));gap:3px}
+.tape i{font-style:normal;height:24px;display:grid;place-items:center;border-radius:5px;position:relative}
+.tape .k0{color:var(--mut)}.tape .k1{background:color-mix(in srgb,#12a36c 22%,transparent)}.tape .k2{background:color-mix(in srgb,#8f5bdb 24%,transparent)}.tape .k3{background:color-mix(in srgb,#e8a21a 26%,transparent)}
+.key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mut);margin:6px 0}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.abil{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:6px 0}.abil span{font:700 11px 'JetBrains Mono',monospace;text-align:center;padding:6px 0;border-radius:6px;background:var(--card);color:var(--mut)}.abil span.on{background:var(--done);color:var(--bg)}
+.tape .just{outline:3px solid #12a36c;outline-offset:-1px;animation:pop .35s}@keyframes pop{from{transform:scale(1.25)}to{transform:none}}
+.phase{background:var(--card);border-radius:12px;padding:10px 12px;margin:8px 0}.phase b{font-size:17px}
+.pbar{height:8px;border-radius:4px;background:var(--card);max-width:420px;margin-left:auto;margin-right:auto;margin-top:8px;overflow:hidden}.pbar div{height:100%;width:0;background:#12a36c;border-radius:5px;transition:width .15s}
+.tt{display:grid;grid-template-columns:4.5em repeat(8,minmax(0,1fr));gap:4px;align-items:center;background:var(--card);border-radius:12px;padding:10px}
+.tt span{font:600 13px 'JetBrains Mono',monospace;color:var(--mut)}.tt i{aspect-ratio:1;border-radius:4px;border:1.5px solid var(--line);background:var(--bg)}.tt i.on{background:var(--ink);border-color:var(--ink)}
+.tt .o i.on{background:var(--done);border-color:var(--done)}.tt .o span{color:var(--done)}.tt .sep{grid-column:1/-1;height:1px;background:var(--line)}
+.verdict{font-size:16px;margin:8px 0}.verdict b{color:var(--done)}
+.earned{display:flex;flex-wrap:wrap;gap:6px}.earned span{font:700 13px 'JetBrains Mono',monospace;background:var(--done);color:var(--bg);border-radius:6px;padding:3px 7px}
+.abil button{font:700 11px 'JetBrains Mono',monospace;min-height:34px;padding:0;border-radius:6px;background:var(--card);color:var(--mut);border:1.5px solid transparent}
+.abil button.on{background:var(--done);color:var(--bg)}.abil button.rep{background:#12a36c;color:#fff}.abil button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+.tape i{cursor:pointer}.tape .dim{opacity:.22}.tape .need{box-shadow:0 0 0 2px var(--ink)}
+.tapinfo{background:var(--card);border-radius:10px;padding:8px 10px;margin:6px 0 0;font-size:15px}
+.more{margin:12px 0}.more summary{font-weight:700;cursor:pointer;min-height:40px;display:flex;align-items:center}
+#dockO{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#dockO[hidden]{display:none!important}#dockO button{padding:0 6px;font-size:14px}#dockO .pri{background:var(--ink);color:var(--bg)}
+.lin{list-style:none;padding:0;margin:0 0 8px;border-left:2px solid var(--line);margin-left:6px}
+.lin li{position:relative;padding:4px 0 8px 16px;font-size:15px}.lin li::before{content:"";position:absolute;left:-7px;top:9px;width:12px;height:12px;border-radius:50%;background:var(--done)}
+.lin li.loss::before{background:var(--off)}.lin .u{font:600 13px 'JetBrains Mono',monospace;color:var(--mut);display:block}
+.lin .g{font:700 13px 'JetBrains Mono',monospace;background:var(--done);color:var(--bg);border-radius:5px;padding:1px 6px;margin-right:4px;white-space:nowrap}
+.lin .l{font:700 13px 'JetBrains Mono',monospace;background:color-mix(in srgb,var(--off) 20%,transparent);color:var(--off);border-radius:5px;padding:1px 6px;margin-right:4px;text-decoration:line-through;white-space:nowrap}
+.stage{position:relative;width:min(100%,420px);margin:0 auto;aspect-ratio:1}
+#ring{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.center{position:absolute;left:22%;right:22%;top:24%;bottom:24%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;gap:2px}
+.center b{font-size:34px;line-height:1}.center #cName{font-size:14px;color:var(--mut)}.center p{margin:4px 0 0;font-size:15px;line-height:1.3}
+.chip2{font:700 12px 'Instrument Sans',sans-serif;text-transform:none;background:var(--card);border-radius:999px;padding:2px 10px;color:var(--mut)}
+.chip2.cp{background:#12a36c;color:#fff}.chip2.dv{background:var(--done);color:var(--bg)}
+.legend2{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;font-size:13px;color:var(--mut);margin:8px 0}.legend2 i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.legend2 .ipk{background:transparent;border:2.5px solid var(--ink)}
+.lens{margin:10px 0 4px;position:sticky;top:58px;z-index:4}
+.parab{background:color-mix(in srgb,var(--off) 14%,var(--bg));border:1.5px solid var(--off);border-radius:12px;padding:8px 12px;margin:6px 0;font-size:15px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.recs{display:grid;gap:6px}.rec{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;background:var(--card);border-radius:12px;padding:8px 12px}
+.rec b{font-size:15px}.rec .v{font:700 20px 'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}.rec small{color:var(--mut);font-size:13px;grid-column:1/-1}.rec button{min-height:38px;font-size:14px}
+.cbar{margin:8px 0;font:600 12px 'JetBrains Mono',monospace;color:var(--mut)}#cbG{height:12px;border-radius:6px;margin-bottom:3px}
+.fkey{display:flex;flex-wrap:wrap;gap:4px 10px;margin:8px 0;font:600 12px 'JetBrains Mono',monospace;color:var(--mut)}.fkey i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.tape .ip{background:var(--ink);color:var(--bg)}.tape .rh{box-shadow:inset 0 -3px 0 #3d72f5}.tape .fh{outline:2px dashed var(--done);outline-offset:-2px}
+.tape .wh{box-shadow:inset 0 -3px 0 var(--off)}
+.regs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.reg{background:var(--card);border-radius:10px;padding:6px 8px;font-size:13px}.reg b{display:block;font:700 14px 'JetBrains Mono',monospace;overflow-wrap:anywhere}
+.now{background:var(--card);border-radius:12px;padding:10px 12px;margin:8px 0}
+.now b{font:700 18px 'JetBrains Mono',monospace}
+.log{font:13px/1.5 'JetBrains Mono',monospace;background:var(--card);border-radius:12px;padding:8px 10px;max-height:180px;overflow:auto;white-space:pre-wrap}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:9}
+.dock>div{max-width:760px;margin:0 auto;display:flex;gap:10px;align-items:center}.dock>div[hidden]{display:none!important}
+#play{background:var(--ink);color:var(--bg);min-width:7em}#dU{flex:1;color:var(--mut);font-size:14px}
+.reset.arm{background:var(--off);color:#fff}
+</style>
+<script id="eng">/*ENGINE*/</script>
+</head><body><main>
+<h1>Concision</h1>
+<nav class="tabs"><div class="seg"><button aria-pressed="true" data-t="dish">Dish</button><button aria-pressed="false" data-t="org">Organism</button><button aria-pressed="false" data-t="graphs">Graphs</button><button aria-pressed="false" data-t="rec">Records</button><button aria-pressed="false" data-t="set">Settings</button><button aria-pressed="false" data-t="guide">Guide</button></div></nav>
+
+<section id="t-dish">
+<canvas id="dish"></canvas>
+<div class="stats"><div class="stat"><b id="sN">1</b><span>organisms</span></div><div class="stat"><b id="sFit">–</b><span>median fitness</span></div><div class="stat"><b id="sF">–</b><span>median score</span></div><div class="stat"><b id="sL">15</b><span>median length</span></div></div>
+<h2>Color by</h2><div class="seg" id="mode"><button aria-pressed="false" data-m="fit">Fitness</button><button aria-pressed="false" data-m="tasks">Score</button><button aria-pressed="false" data-m="len">Length</button><button aria-pressed="false" data-m="fn">Function</button><button aria-pressed="true" data-m="lin">Lineage</button></div><p class="sub sx" id="modeNote" style="margin-top:6px"></p><div class="fkey" id="fkey" hidden></div><div class="cbar" id="cbar" hidden><div id="cbG"></div><div class="row" style="justify-content:space-between"><span id="cbLo"></span><span id="cbT"></span><span id="cbHi"></span></div></div>
+<h2>Function ladder</h2>
+<div class="lad" id="lad"></div>
+<h2>Parasites</h2>
+<div class="row"><button id="seedP">Release parasites</button><span class="sub" id="infNow" style="margin:0"></span></div>
+
+</section>
+
+<section id="t-org" hidden>
+<div class="ohead"><div style="flex:1"><h2 id="oT" style="margin:6px 0 2px">Starter organism</h2><p class="sub" id="oSum" style="margin:0"></p></div></div>
+<div class="parab" id="parab" hidden></div>
+<div class="row" style="margin:8px 0"><button id="oBest">Load best in dish</button><button id="oAnc">Starter</button><button id="oRe">Restart</button></div>
+<div class="stage"><svg id="ring" viewBox="0 0 340 340" role="img" aria-label="Genome ring"></svg>
+<div class="center"><span class="chip2" id="cPhase">Setup</span><div><b id="cLetter" class="mono">w</b> <span id="cName" class="mono"></span></div><p id="cSay"></p><span class="mono sub" id="cStep" style="margin:0"></span></div></div>
+<div class="pbar"><div id="phB"></div></div>
+<div class="legend2"><span><i style="background:#12a36c"></i>copying</span><span><i style="background:#8f5bdb"></i>math, IO</span><span><i style="background:#e8a21a"></i>jumps, tests</span><span><i style="background:#d9468f"></i>senses, actions</span><span><i style="background:var(--line)"></i>labels</span><span><i class="ipk"></i>running now</span></div>
+<p class="tapinfo" id="tapInfo">Tap any letter.</p>
+<div class="seg lens" id="lens"><button data-l="story" aria-pressed="true">Story</button><button data-l="comp" aria-pressed="false">Compute</button><button data-l="map" aria-pressed="false">Map</button><button data-l="cpu" aria-pressed="false">CPU</button></div>
+<div id="l-story">
+<h2 style="font-size:16px">Earned this life</h2><div class="earned" id="earn"></div>
+<h2 style="font-size:16px">What it can do</h2><div class="abil" id="abS"></div>
+<div id="lin" hidden><h2 style="font-size:16px">How its line climbed</h2><ol class="lin" id="linL"></ol></div>
+</div>
+<div id="l-comp" hidden>
+
+<div class="tt" id="tt"></div><p class="verdict" id="verd"></p>
+</div>
+<div id="l-map" hidden>
+
+<div class="abil" id="oAb"></div>
+<p class="sub" id="mapNote"></p>
+</div>
+<div id="l-cpu" hidden>
+<div class="regs"><div class="reg">AX<b id="rA"></b></div><div class="reg">BX<b id="rB"></b></div><div class="reg">CX<b id="rC"></b></div></div>
+<div class="regs"><div class="reg">Stack<b id="rS"></b></div><div class="reg">Inputs read<b id="rI"></b></div><div class="reg">Speed<div class="seg" id="spd" style="margin-top:4px"><button data-v="300" aria-pressed="false">1×</button><button data-v="120" aria-pressed="true">2×</button><button data-v="25" aria-pressed="false">8×</button></div></div></div>
+
+<h2 style="font-size:16px">Step log</h2><div class="log" id="log"></div>
+</div>
+</section>
+
+<section id="t-rec" hidden>
+<h2>Records</h2>
+<div class="recs" id="recs"></div>
+</section>
+<section id="t-graphs" hidden>
+<h2>Species</h2>
+<canvas id="gM" style="height:280px;touch-action:manipulation"></canvas>
+<p class="tapinfo" id="fInfo">Tap a band to see how that species began.</p>
+<h2>Climbing the ladder</h2>
+<canvas id="gH" style="height:300px"></canvas>
+<h2>Population</h2>
+<canvas id="gPop" style="height:150px"></canvas>
+<h2>Score distribution now</h2>
+<canvas id="gSD" style="height:170px"></canvas>
+<h2>Median fitness (× starter)</h2>
+<canvas id="gFit" style="height:170px"></canvas>
+<h2>Median score</h2>
+<canvas id="gD" style="height:170px"></canvas>
+<h2>Hosts infected</h2>
+<canvas id="gInf" style="height:150px"></canvas>
+<h2>Median parasite virulence (%)</h2>
+<canvas id="gVir" style="height:150px"></canvas>
+<h2>Median mutation rate (%)</h2>
+<canvas id="gMu" style="height:150px"></canvas>
+<h2>Median genome length</h2>
+<canvas id="gLn" style="height:170px"></canvas>
+</section>
+<section id="t-set" hidden>
+
+<h2>Turbo</h2><p class="sub sx">Redraws the dish about once a second instead of 8 times, so more time goes to evolution.</p><div class="seg" id="turbo"><button aria-pressed="true" data-v="0">Off</button><button aria-pressed="false" data-v="1">On</button></div>
+<h2>Duplication per birth</h2><p class="sub sx">Chance that a child gets a stretch of 3 to 10 letters copied into its genome.</p><div class="seg" id="dup"><button aria-pressed="false" data-v="0">Off</button><button aria-pressed="true" data-v="0.05">5%</button><button aria-pressed="false" data-v="0.1">10%</button></div>
+<h2>Botched births</h2><p class="sub sx">Lets an organism split after copying only half of itself, which usually makes a broken child.</p><div class="seg" id="botch"><button aria-pressed="false" data-v="0">Off</button><button aria-pressed="true" data-v="1">On</button></div>
+<h2>Mutation rate per copied instruction</h2><p class="sub sx">Chance each copied letter comes out random; Evolving lets each lineage carry and tune its own rate.</p><div class="seg" id="muevo" style="margin-bottom:6px"><button aria-pressed="false" data-v="0">Fixed</button><button aria-pressed="true" data-v="1">Evolving</button></div><div class="seg" id="mu"><button aria-pressed="false" data-v="0.005">0.5%</button><button aria-pressed="true" data-v="0.01">1%</button><button aria-pressed="false" data-v="0.02">2%</button></div>
+<h2>World wrap</h2><p class="sub sx">On: the edges join up, so the dish has no border. Off: the edges are walls.</p><div class="seg" id="wrap"><button aria-pressed="false" data-v="0">Off</button><button aria-pressed="true" data-v="1">On</button></div>
+<h2>Births go to</h2><p class="sub sx">Where a child is placed: an empty neighbor if there is one, or always the cell the parent faces.</p><div class="seg" id="faceb"><button aria-pressed="true" data-v="0">Nearest empty cell</button><button aria-pressed="false" data-v="1">Faced cell</button></div>
+<h2 style="font-size:16px">Vertical transmission</h2><p class="sub sx">Chance that an infected host's child is born already carrying a copy of its parent's parasite.</p><div class="seg" id="vert"><button aria-pressed="false" data-v="0">Off</button><button aria-pressed="false" data-v="0.25">25%</button><button aria-pressed="true" data-v="0.5">50%</button><button aria-pressed="false" data-v="1">100%</button></div>
+<h2 style="font-size:16px">Virulence</h2><p class="sub sx">Fixed: every parasite takes the chosen share. Evolving: each parasite carries its own virulence, and its copies inherit it with a small random change.</p><div class="seg" id="virevo" style="margin-bottom:6px"><button aria-pressed="false" data-v="0">Fixed</button><button aria-pressed="true" data-v="1">Evolving</button></div><p class="sub sx">Share of an infected host's CPU time its parasite takes (the starting value when Evolving).</p><div class="seg" id="vir"><button aria-pressed="false" data-v="0.5">50%</button><button aria-pressed="true" data-v="0.8">80%</button><button aria-pressed="false" data-v="0.95">95%</button></div>
+<h2>Species similarity</h2><p class="sub sx">How similar touching organisms must be to count as one species on the Species map.</p><div class="seg" id="sps"><button aria-pressed="false" data-v="0.6">60%</button><button aria-pressed="true" data-v="0.7">70%</button><button aria-pressed="false" data-v="0.8">80%</button><button aria-pressed="false" data-v="0.9">90%</button></div>
+<h2>Lineage color step</h2><p class="sub sx">How far a mutant child's color can drift from its parent's in Lineage mode.</p><div class="seg" id="hstep"><button aria-pressed="false" data-v="5">±5°</button><button aria-pressed="false" data-v="10">±10°</button><button aria-pressed="true" data-v="14">±14°</button><button aria-pressed="false" data-v="25">±25°</button><button aria-pressed="false" data-v="40">±40°</button></div>
+</section>
+<section id="t-guide" hidden>
+<h2>Reading the dish</h2>
+<p>Each square is one organism. Tap a square to open it in the Organism tab. The <b>function ladder</b> shows how many organisms can do each function and the speed multiplier that function pays (×2, ×4, …). Tap a function to highlight the organisms that can do it.</p>
+<p><b>Score</b> is how much speed an organism has earned from its functions. Each function adds points equal to its rung's value (NOT 1, AND 2, OR 3, … XOR3 8), and every point doubles the organism's speed. Score 10 means 2¹⁰ = 1,024× faster than an organism with no functions.</p>
+<p><b>Fitness</b> is how fast an organism reproduces: its merit (its share of CPU time) divided by the steps it needs to copy itself. It is shown as a multiple of the starter, so the starter is 1×. Score only counts functions. Fitness counts everything, so an organism with a low score that copies itself quickly can still have high fitness.</p>
+<p><b>Color by</b> changes what the colors mean. Function: the hardest function on the ladder that the organism can do. Lineage: each organism inherits its parent's color, and every mutation nudges it a little, so similar colors mean close relatives. A color has two parts that drift on their own: hue (around the color wheel) and shade (light to dark and back). Both wrap around, so a lineage never hits an edge. Fitness, Score and Length use the color bar under the buttons. Fitness uses a log scale from the slowest to the fastest organism now in the dish.</p>
+<p><b>Parasites:</b> "Release parasites" puts a starter parasite into 5% of the hosts whose tag it can match (virulence is in Settings). A parasite lives inside a host, takes part of its CPU time, and copies itself into neighbors. It can only infect a host whose tag differs from its own in at most 1 of 8 bits, so hosts can escape by changing their tag and parasites evolve to follow. Infected squares show a dark dot.</p>
+<h2>Settings</h2>
+<p><b>Settings.</b> Changes apply to the running dish. The dish is 100 by 100 cells.</p>
+<p><b>Turbo.</b> Turbo redraws the dish about once a second instead of about 8 times, so more of the work goes to evolution.</p>
+<p><b>Duplication per birth.</b> Sometimes a short stretch of the child's genome (3 to 10 letters) gets copied and inserted elsewhere, like gene duplication in real cells. It gives evolution spare code to tinker with.</p>
+<p><b>Botched births.</b> When on, an organism can split after copying only part of itself (at least half). The parent stays whole, but the child comes out incomplete and usually can't reproduce. Sloppy copy code then wastes time on dead-end children, so evolution favors careful copying.</p>
+<p><b>Mutation rate per copied instruction.</b> Higher rates explore faster, but past about 2% most children are born broken and a dish can die out. That's called error catastrophe.</p>
+<p><b>Vertical transmission.</b> When an infected host divides, its child is born carrying a copy of the parent's parasite with this chance (default 50%). The copy has the same genome, tag and virulence. Without it, parasites spread only sideways, by injecting copies into neighbors, and most parasite lines die with their short-lived hosts before they spread.</p>
+<p><b>Virulence.</b> The share of an infected host's CPU time the parasite takes. Fixed: every parasite takes the chosen share. Evolving (default): each parasite carries its own virulence, and each copy it injects inherits it plus a small random change (about ±5 points), kept between 0% and 100%. The chosen value is where new parasites start. A greedy parasite copies itself faster but starves its host, and a host that can't reproduce leaves no young hosts to infect.</p>
+<p><b>Mutation rate: Fixed or Evolving.</b> Fixed uses the chosen rate for everyone. Evolving makes the rate a heritable trait: each organism has its own rate, and each child's rate is its parent's times a random factor of about ±20%, kept between 0.1% and 5%. Evolution can then tune how mutable a lineage is: faster explorers make more broken children. The chosen rate is the starting point for new dishes.</p>
+<p><b>World wrap.</b> On, a cell on the right edge touches the left edge and the top touches the bottom, so the dish is a torus with no border. Off, the edges are walls: edge cells have fewer neighbors, look sees nothing past the wall, and a child aimed at the wall goes to the nearest empty cell instead.</p>
+<p><b>Births go to.</b> Nearest empty cell: a child goes to an empty neighbor if there is one, else it replaces a random neighbor. Faced cell: the child always goes to the cell the parent faces, replacing whoever is there, so programs that turn and look before dividing can steer growth.</p>
+<p><b>Species similarity.</b> How similar two touching organisms must be to count as one species. 70% splits this dish into a handful of species. 90% splits it into hundreds, because at these mutation rates even close relatives differ by several letters. 60% usually lumps the whole dish into one.</p>
+<p><b>Lineage color step.</b> How far a child's hue and shade can each move when it's born with a mutation, in Lineage color mode. Small steps keep relatives similar for a long time. Big steps make lineages split into distinct colors quickly. Takes effect for new births.</p>
+<h2>Graphs</h2>
+<p>Every graph over time shows the last 10,000 updates.</p>
+<p><b>Species.</b> Two organisms belong to the same species if a chain of organisms links them, where each link is two touching cells (or two identical genomes) at least 70% identical. Identity counts the letter edits needed to turn one genome into the other, as a share of the longer genome. A species is a connected cloud of genomes, and a new species appears only when a gap opens. Band thickness is the species' share of the dish, each species sits below the one it split from, and its color is its founders' lineage color. Species under 1% of the dish share the gray band. Updated about every 2 seconds. The work is spread over many frames, at most 10 ms per frame, so the dish never pauses for it.</p>
+<p><b>Climbing the ladder.</b> Each row is a function, easiest at the top. Darker means more of the dish can do it. Time runs left to right.</p>
+<p><b>Population.</b> How many organisms are alive. The dish holds 10,000.</p>
+<p><b>Median mutation rate.</b> Flat unless Mutation rate is set to Evolving. Then it shows the rate the dish has settled on.</p>
+<p><b>Score distribution now.</b> How many organisms sit at each score right now, as a share of the dish. One bar per score value. A single tall bar on the right means the dish has converged on one strong strategy. A spread means several strategies coexist.</p>
+<p><b>Median fitness.</b> Half the dish reproduces faster than this and half slower, as a multiple of the starter. The scale is logarithmic: each grid line is 10× the one below.</p>
+<p><b>Median score.</b> Half the dish scores above this and half below. Score is the sum of the values of the functions an organism did in its last life. Each point of score doubles its CPU share, so score is a power of two: score 10 is about 1,000× the starter's speed, score 20 about a million×, and score 30 about a billion×.</p>
+<p><b>Hosts infected.</b> Percent of hosts carrying a parasite.</p>
+<p><b>Median parasite virulence.</b> Half of the parasites take more of their host's CPU time than this and half take less. Flat unless Virulence is set to Evolving.</p>
+<p><b>Median genome length.</b> The starter has 15 instructions. The cap is 300.</p>
+<h2>Records</h2>
+<p>All-time bests in this dish. Open any of them in the Organism tab, even ones that have died.</p>
+<h2>Organism view</h2>
+<p>The outer ring is the parent's genome and the inner ring is the child being copied. A black circle marks the letter that runs next, the blue dot is the next letter to copy, and the dashed circle is the jump target. Tap any letter to see what it does, how often it runs, and what breaks without it. Here the organism runs alone, with no neighbors: look sees an empty cell, census counts 0, and send and donate do nothing. An organism whose program depends on its neighbors may not copy itself here even though it does in the dish. The bottom bar steps through the program: Step, Run, Next output, To divide.</p>
+<p><b>Story.</b> What it earned this life, what it can do, and how its line climbed: every ancestor back to the starter, condensed to the moments its abilities changed.</p>
+<p><b>Compute.</b> Each time IO (y) runs, the organism outputs a number. The grid shows the top 8 bits of its recent inputs and of that output. Each column is one row of a truth table. "Next output" jumps between outputs.</p>
+<p><b>Map.</b> Colors the ring by what each letter does for the organism: its role, how often it runs, or which letters a function or copying needs. Found by deleting each letter in turn and checking what breaks.</p>
+<p><b>CPU.</b> Registers show the top 8 bits in binary. Inputs A, B and C start with 00001111, 00110011 and 01010101.</p>
+<h2>The two jobs</h2>
+<p>Every organism is a program. To reproduce, it copies itself one instruction at a time (h-copy) and splits off the copy (h-divide). Copying sometimes writes a random instruction (1% per letter by default), and each birth may insert one (15%), delete one (5%), or duplicate a stretch of 3 to 10 (5%), so genomes can grow and shrink. To compute, it uses IO to output a number and read a new input. When an output equals a ladder function of its recent inputs, its merit is multiplied by the reward. Each function pays once per lifetime. More merit means more CPU time per update, so it copies itself faster.</p>
+<p>Merit starts as the number of the organism's instructions it actually uses: run, or read as a label or modifier. Code that does something earns back the time it takes to copy. Junk that never runs costs copy time and earns nothing. Genomes are capped at 300 instructions. An organism that runs 20 times its length without dividing dies. Normally an organism can only divide after copying its whole genome. With Botched births on, it can split after copying at least half; the parent stays whole and the child comes out incomplete.</p>
+<h2>Parasites</h2>
+<p>Press "Release parasites" on the Dish tab to add them. A parasite is a program that lives inside a host. It takes part of the host's CPU time (the virulence) and uses it to copy itself. Each copy is injected into a random neighboring host. The infection only takes if the parasite's tag and the host's tag differ in at most 1 of their 8 bits: a receptor key. Every organism starts with tag 0, and the set-tag instruction (E) changes it, so hosts can evolve a new tag to escape and parasites can evolve to match it. Hosts are born clean unless Vertical transmission passes their parent's parasite on, and a parasite dies with its host or if it can't copy itself in time. The starter parasite, <span class="mono">wzcagczvfcaxgab</span>, is the same 15-letter copy loop as the starter host and keeps tag 0. It does no functions; it only copies itself, using its host's CPU time.</p>
+<h2>Senses and actions</h2>
+<p>The uppercase instructions let an organism sense and act on its neighbors. None of them does anything useful alone; evolution has to combine them with tests and jumps. Each organism faces one of its 8 neighbors (rotate-r A, rotate-l B). It can count how many neighbors wear its own tag (census C) and read the faced neighbor's tag, or −1 for an empty cell (look D). The tag is one byte that the organism sets itself (set-tag E): a surface marker that neighbors can read and that parasites need to match. It can pass numbers to the faced neighbor (send F, receive G), or give it the rest of its CPU time for this update (donate H). For example, census then if-less before h-divide can make an organism divide only at the edge of its group, so it stops overwriting its own kin, and look then if-n-equ before donate can make it help only neighbors that wear its own tag.</p>
+<h2>The starter</h2>
+<p class="mono">wzcagczvfcaxgab</p>
+<p>That's 15 instructions: allocate space, find the end, point the write head at the new space, then loop copy → check for the end label → divide.</p>
+<h2>The ladder</h2><p>Rungs get strictly harder. Each reward is roughly the minimum number of NAND gates the function needs, so harder functions pay more. Up to NOR, a loop can build a function by repeatedly combining one running value with one input. XOR, EQU and all three 3-input rungs can't be built that way: the organism has to keep two partial results and combine them. AND3 and OR3 are left out because a simple chain makes them.</p><table id="gL"></table>
+<h2>Instructions</h2><table id="gI"></table>
+</section>
+</main>
+<div class="dock"><div id="dockD"><button id="play">Pause</button><span id="dU" class="mono">update 0</span><button class="reset" id="reset">New dish</button></div>
+<div id="dockO" hidden><button id="oStep">Step</button><button id="oRun" class="pri">Run</button><button id="oNext">Next output</button><button id="oDiv">To divide</button></div></div>
+<i id="probe" hidden></i>
+<script>
+function runner(AV,send){let w=null,run=false,ep=0,t=0,lastSp=0,spOn=false;
+ function snap(){const N=w.N,f=new Float32Array(N),k=new Uint16Array(N),l=new Uint16Array(N),hu=new Uint16Array(N),ph=new Uint16Array(N),pz=new Uint8Array(N);w.grid.forEach((o,i)=>{if(!o){f[i]=-1;return}if(o.para)pz[i]=1;f[i]=o.fit;l[i]=o.g.length;hu[i]=Math.round(o.hue||0);ph[i]=Math.round(o.phi||0);let m=0;if(o.lastDone)o.lastDone.forEach((d,j)=>{if(d)m|=1<<j});k[i]=m});return {f,k,l,hu,ph,pz}}
+ function loop(){t=0;if(!run||!w)return;const t0=Date.now();do{w.step()}while(Date.now()-t0<send.budget);const now=Date.now(),sr=w.spStep(10,now-lastSp>2000);if(sr)lastSp=now;send({ep,type:'tick',st:w.stats(),snap:snap(),cl:sr?w.spFormat(sr):null,rec:w.records()});t=setTimeout(loop,send.gap)}
+ return m=>{if(m.cmd==='init'){ep=m.ep;lastSp=0;if(w)w.sp=null;Object.assign(AV.P,m.p);w=new AV.World(m.W,m.W,m.anc)}else if(m.cmd==='set')Object.assign(AV.P,m.p);
+  else if(m.cmd==='run'){run=true;if(!t)loop()}else if(m.cmd==='pause')run=false;else if(m.cmd==='sp'){spOn=m.on;lastSp=0}else if(m.cmd==='speed')send.budget=m.v;else if(m.cmd==='seed'&&w)w.seedParasites(m.g,Math.max(10,Math.round(w.N*0.05)));
+  else if(m.cmd==='get'){const o=w&&w.grid[m.i];send({ep,type:'genome',i:m.i,mu:o?o.mu:null,g:o?o.g:null,hist:o&&o.hist||[],para:o&&o.para?o.para.g:null,pvir:o&&o.para?(AV.P.VIREVO&&o.para.vir!=null?o.para.vir:AV.P.VIR):null})}
+  else if(m.cmd==='best'){let b=-1,bf=-2;w.grid.forEach((o,i)=>{if(o&&o.kids&&o.fit>bf){bf=o.fit;b=i}});if(b<0)w.grid.forEach((o,i)=>{if(o&&o.fit>bf){bf=o.fit;b=i}});send({ep,type:'genome',i:b,g:b>=0?w.grid[b].g:null,hist:b>=0&&w.grid[b].hist||[],para:b>=0&&w.grid[b].para?w.grid[b].para.g:null})}}}
+{
+const $=s=>document.querySelector(s),A=AV,T=A.TASKS,ANC='wzcagczvfcaxgab',PARA='wzcagczvfcaxgab';
+const DESC=["nop: does nothing; changes the instruction before it to use AX or IP, or is part of a label","nop: modifier for BX or the read head, or label","nop: modifier for CX or the write head, or label","if BX ≠ CX, run next; else skip it","if BX < CX, run next; else skip it","if the last copied instructions match the label's complement, run next; else skip","move the instruction pointer (or modified head) to the flow head","move a head forward by CX","copy a head's position into CX","set the flow head to the position in CX","shift BX right (halve)","shift BX left (double)","BX + 1","BX − 1","push BX onto the stack","pop the stack into BX","switch stacks","swap BX and CX","BX = BX + CX","BX = BX − CX","BX = NAND(BX, CX)","copy one instruction from read head to write head (mutations happen here)","allocate space for the child","split off the child if enough was copied","output BX, then read a new input into BX","find the label's complement ahead; put the flow head after it","turn to face the next neighbor clockwise","turn to face the next neighbor counter-clockwise","BX = how many of its 8 neighbors wear the same tag as it does","BX = the tag of the neighbor it faces, or −1 if that cell is empty","set its own tag to the low 8 bits of BX","put BX into the inbox of the neighbor it faces","BX = the oldest number in its inbox (0 if empty)","give the rest of this update's CPU time to the neighbor it faces"];
+const fmt=x=>{if(!isFinite(x))return '–';if(x<10)return x.toFixed(2);if(x<1000)return Math.round(x).toString();const u=[['T',1e12],['B',1e9],['M',1e6],['K',1e3]];for(const [s,v] of u)if(x>=v){const y=x/v;return (y<10?y.toFixed(1):Math.round(y).toLocaleString())+s}};
+const fmtX=x=>(x<10?x.toFixed(x<1?2:1):fmt(x))+'×';
+const ROLE=c=>c>=26?4:c<3?0:'vwxzfg'.includes(A.LET[c])?1:'dehij'.includes(A.LET[c])?3:2;
+let paraVir=null,GW=100,orgMu=null,recs={},paraG=null,paraFrom=-1,mull=[],cinfo=new Map(),bands=[];
+let ep=0,send=()=>{},worker=null,fb=false,got=false,snap=null,hl=-1,mode='lin',running=true,tab='dish',hist=[];
+function onData(d){if(d.ep!==ep)return;got=true;if(d.type==='tick'){snap=d.snap;if(d.rec){recs=d.rec;if(tab==='rec')drawRecs()}stats(d.st);drawDish();const s=d.st;if(d.cl){for(const r of d.cl.info)cinfo.set(r[0],{p:r[1],born:r[2],hue:r[3],phi:r[4],len:r[5]});mull.push({u:s.update,n:d.cl.n,list:d.cl.list,tot:d.cl.total});if(cinfo.size>3000){const keep=new Set(d.cl.info.map(r=>r[0]));for(const m of mull)for(const z of m.list)keep.add(z[0]);for(const id of [...cinfo.keys()])if(!keep.has(id))cinfo.delete(id)}mull=mull.filter(q=>q.u>s.update-WIN);if(mull.length>500){const m2=[];for(let i=0;i<mull.length;i+=2)m2.push(mull[i]);mull=m2}}
+    hist.push({u:s.update,vir:s.mvir!=null?s.mvir*100:0,fit:s.mfit/F0,pop:s.n,mur:s.mmu*100,inf:s.n?s.inf/s.n*100:0,len:s.mlen,lv:s.msc,fr:s.tc.map(c=>s.n?c/s.n:0)});hist=hist.filter(q=>q.u>s.update-WIN);if(hist.length>600){const h2=[];for(let i=0;i<hist.length;i+=2)h2.push(hist[i]);hist=h2}if(tab==='graphs')drawGraphs()}else if(d.type==='genome'&&d.g){setTab('org');}if(d.type==='genome'&&d.g){paraG=d.para;paraFrom=d.i;orgMu=d.mu;paraVir=d.pvir}if(d.type==='genome'&&d.g)openOrg(d.g,d.i>=0?`Cell at row ${Math.floor(d.i/GW)+1}, column ${d.i%GW+1}`:'Organism',d.hist)}
+function fallback(){if(fb)return;fb=true;if(worker)worker.terminate();send=runner(A,Object.assign(onData,{budget:16,gap:30}));init()}
+let F0=1;const WIN=10000;
+function startWorker(){try{const src=$('#eng').textContent+'\n'+runner.toString()+'\nconst h=runner(AV,Object.assign(d=>postMessage(d),{budget:120,gap:0}));onmessage=e=>h(e.data);';
+ worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));worker.onmessage=e=>onData(e.data);worker.onerror=()=>fallback();send=m=>worker.postMessage(m)}catch(e){fallback()}}
+function init(){ep++;got=false;snap=null;hist=[];recs={};$('#recs').innerHTML='<p class="sub">Records appear once organisms start dividing.</p>';mull=[];cinfo=new Map();$('#fInfo').textContent='Tap a band to see how that species began.';send({cmd:'init',ep,anc:ANC,W:GW,p:{MU:A.P.MU,DUP:A.P.DUP,VIR:A.P.VIR,BOTCH:A.P.BOTCH,HSTEP:A.P.HSTEP,MUEVO:A.P.MUEVO,SPS:A.P.SPS,FACEB:A.P.FACEB,VIREVO:A.P.VIREVO,VERT:A.P.VERT,WRAP:A.P.WRAP}});send({cmd:'sp',on:tab==='graphs'});if(running)send({cmd:'run'});setTimeout(()=>{if(!got&&running&&!fb)fallback()},4000);drawDish()}
+/* dish */
+const RAMP=['#f3efe0','#c9e3c4','#7cc7a8','#2f9e98','#1d6f8e','#2b3f7a','#3a1f5c'];
+function ramp(t){t=Math.max(0,Math.min(1,t))*(RAMP.length-1);const i=Math.min(RAMP.length-2,Math.floor(t)),f=t-i,a=parseInt(RAMP[i].slice(1),16),b=parseInt(RAMP[i+1].slice(1),16),c=s=>Math.round(((a>>s)&255)*(1-f)+((b>>s)&255)*f);return `rgb(${c(16)},${c(8)},${c(0)})`}
+function oklch(L,C,H){const h=H*Math.PI/180,a=C*Math.cos(h),b=C*Math.sin(h),l_=L+0.3963377774*a+0.2158037573*b,m_=L-0.1055613458*a-0.0638541728*b,s_=L-0.0894841775*a-1.2914855480*b,l=l_**3,m=m_**3,s=s_**3;
+  const f=x=>{x=Math.max(0,Math.min(1,x));return Math.round(255*(x<=0.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-0.055))};
+  return `rgb(${f(4.0767416621*l-3.3077115913*m+0.2309699292*s)},${f(-1.2684380046*l+2.6097574011*m-0.3413193965*s)},${f(-0.0041960863*l-0.7034186147*m+1.7076147010*s)})`}
+function okInGamut(L,C,H){const h=H*Math.PI/180,a=C*Math.cos(h),b=C*Math.sin(h),l=(L+0.3963377774*a+0.2158037573*b)**3,m=(L-0.1055613458*a-0.0638541728*b)**3,s=(L-0.0894841775*a-1.2914855480*b)**3;
+  const r=4.0767416621*l-3.3077115913*m+0.2309699292*s,g=-1.2684380046*l+2.6097574011*m-0.3413193965*s,bb=-0.0041960863*l-0.7034186147*m+1.7076147010*s;return r>=-1e-4&&r<=1.0001&&g>=-1e-4&&g<=1.0001&&bb>=-1e-4&&bb<=1.0001}
+const TC=new Map();
+function torus(H,phi){const k=(H|0)*360+(phi|0);let c=TC.get(k);if(c)return c;const f=phi*Math.PI/180;c=oklch(0.66+0.19*Math.sin(f),0.066+0.03*Math.cos(f),H);TC.set(k,c);return c}
+const FNCOL=T.map((t,k)=>`hsl(${Math.round(k*360/T.length*1.0+8)%360},68%,${k%2?52:44}%)`);
+const MAXS=T.reduce((a,t)=>a+t.v,0);
+function cbar(lo,hi,lab,grad){const cb=$('#cbar');cb.hidden=!lab;if(!lab)return;$('#cbG').style.background=grad||`linear-gradient(90deg,${RAMP.join(',')})`;$('#cbLo').textContent=lo;$('#cbHi').textContent=hi;$('#cbT').textContent=lab}
+function topFn(m){let b=-1;for(let k=0;k<T.length;k++)if(m>>k&1)b=k;return b}
+function level(m){let s=0;T.forEach((t,k)=>{if(m>>k&1)s+=t.v});return s}
+function drawDish(){const cv=$('#dish'),w=cv.clientWidth,dpr=devicePixelRatio||1;cv.width=w*dpr;cv.height=w*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);if(!snap)return;
+  const cs=w/GW;let mx=0;for(const v of snap.f)if(v>0)mx=Math.max(mx,Math.log10(v+1e-9));let mn=mx;for(const v of snap.f)if(v>0)mn=Math.min(mn,Math.log10(v));
+  let ls=0,ln=0,lb=0;for(let i=0;i<snap.f.length;i++){if(snap.f[i]>=0){const v=level(snap.k[i]);ls+=v;ln++;lb=Math.max(lb,v)}}
+  if(mode==='fit')cbar(mx>mn?fmtX(10**mn/F0):'',mx>mn?fmtX(10**mx/F0):'','fitness, log scale');else if(mode==='tasks')cbar('0',String(MAXS),'score');else if(mode==='len')cbar('0','300','length');else cbar(0,0,'');
+  for(let i=0;i<snap.f.length;i++){const f=snap.f[i];if(f<0)continue;let c;const k=snap.k[i];
+    if(mode==='fit')c=f>0?ramp(mx>mn?(Math.log10(f)-mn)/(mx-mn):0.5):'#999';else if(mode==='tasks'){let n=0,m=k;while(m){n+=m&1;m>>=1}c=ramp(level(k)/MAXS)}else if(mode==='lin')c=torus(snap.hu[i],snap.ph[i]);else if(mode==='fn'){const t=topFn(k);c=t<0?'#9aa3a3':FNCOL[t]}else c=ramp(snap.l[i]/300);
+    x.globalAlpha=hl>=0&&!(k>>hl&1)?0.15:1;x.fillStyle=c;if(snap.pz&&snap.pz[i]){x.fillRect((i%GW)*cs+.2,Math.floor(i/GW)*cs+.2,cs-(GW>40?.4:1),cs-(GW>40?.4:1));x.fillStyle='#111';x.beginPath();x.arc((i%GW+.5)*cs,(Math.floor(i/GW)+.5)*cs,Math.max(1,cs*.22),0,7);x.fill();continue}x.fillRect((i%GW)*cs+.2,Math.floor(i/GW)*cs+.2,cs-(GW>40?.4:1),cs-(GW>40?.4:1))}}
+$('#dish').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),i=Math.floor((e.clientY-r.top)/r.height*GW)*GW+Math.floor((e.clientX-r.left)/r.width*GW);send({cmd:'get',i})};
+$('#lad').innerHTML=T.map((t,k)=>`<button data-k="${k}" aria-pressed="false"><b>${t.id}</b><span id="lc${k}">0 · ×${2**t.v}</span></button>`).join('');
+for(const b of document.querySelectorAll('#lad button'))b.onclick=()=>{hl=hl===+b.dataset.k?-1:+b.dataset.k;for(const o of document.querySelectorAll('#lad button'))o.setAttribute('aria-pressed',+o.dataset.k===hl);drawDish()};
+function stats(s){$('#infNow').textContent=s.inf?`${Math.round(s.inf/s.n*100)}% of hosts infected`:'';$('#sFit').textContent=s.mfit?fmtX(s.mfit/F0):'–';$('#dU').textContent='update '+s.update.toLocaleString()+(running?'':' · paused');$('#sN').textContent=s.n;
+  $('#sL').textContent=Math.round(s.mlen);$('#sF').textContent=String(s.msc);
+  T.forEach((t,k)=>{$('#lc'+k).textContent=`${s.tc[k]} · ×${2**t.v}`;$('#lc'+k).parentElement.classList.toggle('has',s.tc[k]>0)})}
+const MODEN={fit:'How fast each organism reproduces, from slowest to fastest in the dish right now.',tasks:'Points earned from functions in its last life; each point doubles its speed.',len:'How many instructions are in its genome.',fn:'The hardest function on the ladder it can do.',lin:'Inherited color that drifts a little with each mutation, so similar colors mean close relatives.'};
+const setModeNote=()=>{$('#modeNote').textContent=MODEN[mode]||''};setModeNote();
+for(const b of document.querySelectorAll('#mode button'))b.onclick=()=>{mode=b.dataset.m;setModeNote();$('#fkey').hidden=mode!=='fn';for(const o of document.querySelectorAll('#mode button'))o.setAttribute('aria-pressed',o===b);drawDish()};
+for(const b of document.querySelectorAll('#turbo button'))b.onclick=()=>{const on=b.dataset.v==='1';send({cmd:'speed',v:fb?(on?60:16):(on?900:120)});for(const o of document.querySelectorAll('#turbo button'))o.setAttribute('aria-pressed',o===b)};
+for(const b of document.querySelectorAll('#gw button'))b.onclick=()=>{GW=+b.dataset.v;for(const o of document.querySelectorAll('#gw button'))o.setAttribute('aria-pressed',o===b);init()};
+$('#seedP').onclick=()=>send({cmd:'seed',g:PARA});
+for(const b of document.querySelectorAll('#vir button'))b.onclick=()=>{A.P.VIR=+b.dataset.v;send({cmd:'set',p:{VIR:A.P.VIR}});for(const o of document.querySelectorAll('#vir button'))o.setAttribute('aria-pressed',o===b)};
+for(const b of document.querySelectorAll('#muevo button'))b.onclick=()=>{A.P.MUEVO=+b.dataset.v;send({cmd:'set',p:{MUEVO:A.P.MUEVO}});for(const o of document.querySelectorAll('#muevo button'))o.setAttribute('aria-pressed',o===b)};
+for(const [id,k] of [['vert','VERT'],['virevo','VIREVO'],['wrap','WRAP'],['faceb','FACEB']])for(const b of document.querySelectorAll('#'+id+' button'))b.onclick=()=>{A.P[k]=+b.dataset.v;send({cmd:'set',p:{[k]:A.P[k]}});for(const o of document.querySelectorAll('#'+id+' button'))o.setAttribute('aria-pressed',o===b)};
+for(const b of document.querySelectorAll('#sps button'))b.onclick=()=>{A.P.SPS=+b.dataset.v;send({cmd:'set',p:{SPS:A.P.SPS}});for(const o of document.querySelectorAll('#sps button'))o.setAttribute('aria-pressed',o===b)};
+for(const b of document.querySelectorAll('#hstep button'))b.onclick=()=>{A.P.HSTEP=+b.dataset.v;send({cmd:'set',p:{HSTEP:A.P.HSTEP}});for(const o of document.querySelectorAll('#hstep button'))o.setAttribute('aria-pressed',o===b)};
+for(const b of document.querySelectorAll('#botch button'))b.onclick=()=>{A.P.BOTCH=+b.dataset.v;send({cmd:'set',p:{BOTCH:A.P.BOTCH}});for(const o of document.querySelectorAll('#botch button'))o.setAttribute('aria-pressed',o===b)};
+for(const b of document.querySelectorAll('#dup button'))b.onclick=()=>{A.P.DUP=+b.dataset.v;send({cmd:'set',p:{DUP:A.P.DUP}});for(const o of document.querySelectorAll('#dup button'))o.setAttribute('aria-pressed',o===b)};
+for(const b of document.querySelectorAll('#mu button'))b.onclick=()=>{A.P.MU=+b.dataset.v;send({cmd:'set',p:{MU:A.P.MU}});for(const o of document.querySelectorAll('#mu button'))o.setAttribute('aria-pressed',o===b)};
+/* organism viewer: runs a private copy with no mutations */
+let org=null,orgG=ANC,timer=0,orgMap=null,mapSel=null,heat=null,spdMs=120,logs=[],lastIO=null,earned=[],say='Press Step or Run below.',sayHit=false,justCopied=false,lastCh=null,lens='story',quiet=false;
+const bits=v=>((v>>>24)&255).toString(2).padStart(8,'0');
+const ROLEC=['var(--line)','#12a36c','#8f5bdb','#e8a21a','#d9468f'];
+function quietRun(g,cap,cb){const mu=A.P.MU,ins=A.P.INS,del=A.P.DEL;A.P.MU=0;A.P.INS=0;A.P.DEL=0;const t=new A.Org(g);let ch=null,n=0;while(!ch&&n<cap){if(cb)cb(t);ch=t.step(null);n++}A.P.MU=mu;A.P.INS=ins;A.P.DEL=del;return {t,ch,n}}
+function openOrg(g,title,hist,isPara){renderLineage(hist);orgG=g;$('#oT').textContent=title;
+  const pb=$('#parab');if(!isPara&&paraG&&title.startsWith('Cell')){pb.hidden=false;pb.innerHTML=`<span style="flex:1"><b>Infected</b> by a ${paraG.length}-instruction parasite that takes ${Math.round((paraVir!=null?paraVir:A.P.VIR)*100)}% of this host's CPU time.</span><button id="loadP">Load parasite</button>`;const pg=paraG,pt=title;$('#loadP').onclick=()=>{paraG=null;openOrg(pg,'Parasite from '+pt.replace('Cell at ','').toLowerCase(),[],true)}}else if(isPara){pb.hidden=false;pb.innerHTML='This is a parasite. In the dish it runs inside a host and injects its copies into neighboring hosts. Here it runs on its own so you can step through it.'}else pb.hidden=true;
+  const h=new Uint32Array(g.length);const {t,ch,n}=quietRun(g,8000,o=>{if(o.h[0]<g.length)h[o.h[0]]++});heat=h;
+  const dn=ch?t.lastDone:t.done,lvl=T.reduce((s,x,k)=>s+(dn[k]?x.v:0),0);
+  $('#oSum').innerHTML=`${g.length} instructions · `+(orgMu!=null&&title.startsWith('Cell')?`mutation rate ${(orgMu*100).toFixed(2)}% · `:'')+(ch?`copies itself in ${n.toLocaleString()} steps${ch===g?'':' (child differs)'} · score ${lvl}`:'<b>cannot reproduce</b>');
+  const base=T.filter((x,k)=>dn[k]).map(x=>x.id);orgMap=null;mapSel='role';
+  if(ch&&g.length<=300){orgMap=[];for(let i=0;i<g.length;i++){const r=quietRun(g.slice(0,i)+g.slice(i+1),n*3+400);const d2=r.ch?r.t.lastDone:r.t.done;orgMap.push({rep:!r.ch,lost:base.filter(id=>!d2[T.findIndex(x=>x.id===id)])})}}
+  $('#abS').innerHTML=T.map((x,k)=>`<span class="${dn[k]?'on':''}">${x.id}</span>`).join('');
+  $('#oAb').innerHTML='<button data-m="role" aria-pressed="true">roles</button><button data-m="heat">run count</button>'+(orgMap?'<button class="rep" data-m="copy">copying</button>':'')+T.map((x,k)=>dn[k]&&orgMap?`<button class="on" data-m="${x.id}">${x.id}</button>`:'').join('');
+  for(const b of document.querySelectorAll('#oAb button'))b.onclick=()=>{mapSel=b.dataset.m;for(const o of document.querySelectorAll('#oAb button'))o.setAttribute('aria-pressed',o===b);
+    $('#mapNote').textContent=mapSel==='heat'?'Darker letters run more often in one lifetime. The copy loop glows; letters that never run stay pale.':mapSel==='role'?'Letters colored by kind of instruction.':mapSel==='copy'?'Highlighted letters are needed to copy itself. Delete one and it can no longer reproduce.':`Highlighted letters are needed for ${mapSel}. Delete one and ${mapSel} breaks.`;render()};
+  $('#mapNote').textContent='Letters colored by kind of instruction.';restart()}
+function restart(){stop();lastIO=null;earned=[];logs=[];lastCh=null;justCopied=false;say='Press Step or Run below.';sayHit=false;const mu=A.P.MU;A.P.MU=0;org=new A.Org(orgG);A.P.MU=mu;org.steps=0;render()}
+function narrate(op,ev,ch){const L=A.LET[op],o=org;sayHit=false;
+  if(ev.divide)return `Divided! A child with ${ch.length} instructions is born. The parent starts over.`;
+  switch(op){case 21:return `Copied one letter to the child (${o.copied} of ${o.L0}).`;
+  case 22:return 'Reserved empty memory for the child.';
+  case 25:return 'Searched ahead for a label and set the jump target.';
+  case 5:return ev.cond?'The end label was just copied, so next it divides.':'Not at the end yet, so it skips the divide.';
+  case 6:return 'Jumped to the jump target.';
+  case 23:return 'Tried to divide, but the copy isn’t finished.';
+  case 24:{if(ev.hits&&ev.hits.length){sayHit=true;return `Output a number: that’s ${explain(ev.out,lastIO.buf)}! Speed ×${2**ev.hits.reduce((s,k)=>s+T[k].v,0)}.`}return 'Output a number and read a new input.'}
+  case 20:return 'BX = NAND(BX, CX).';case 17:return 'Swapped BX and CX.';case 14:return 'Pushed BX onto the stack.';case 15:return 'Popped the stack into BX.';
+  default:return op<3?'Did nothing (a label letter).':DESC[op].charAt(0).toUpperCase()+DESC[op].slice(1)+'.'}}
+function step(){const mu=A.P.MU,ins=A.P.INS,del=A.P.DEL;A.P.MU=0;A.P.INS=0;A.P.DEL=0;const op=org.mem[org.h[0]],ip=org.h[0],ev={};
+  const bufB=org.buf.slice();const ch=org.step(ev);A.P.MU=mu;A.P.INS=ins;A.P.DEL=del;org.steps++;
+  if(ev.out!=null){lastIO={out:ev.out,buf:bufB,hits:ev.hits.slice()};for(const k of ev.hits)earned.push([T[k].id,org.steps])}
+  justCopied=op===21;lastCh=ch||null;say=narrate(op,ev,ch);if(ev.divide){earned=[];stop()}
+  logs.push(`${String(org.steps).padStart(4)} ${ip+1}:${A.LET[op]} ${A.NAMES[op]}`+(ev.out!=null?`  out ${bits(ev.out)}`+(ev.hits.length?' → '+ev.hits.map(k=>T[k].id).join(',')+' ✓':''):'')+(ev.cond!=null?(ev.cond?'  match':'  skip'):'')+(ev.divide?'  DIVIDE':''));if(logs.length>200)logs.shift();
+  if(!quiet)render();return {ev,ch,op}}
+function nodeFill(i,c){if(mapSel==='heat'&&heat){const mx=Math.max(...heat)||1;return heat[i]?ramp(.15+.85*Math.log(1+heat[i])/Math.log(1+mx)):'var(--card)'}
+  if(orgMap&&mapSel&&mapSel!=='role'&&mapSel!=='heat'){const m=orgMap[i];if(!m)return 'var(--card)';const need=mapSel==='copy'?m.rep:m.lost.includes(mapSel);return need?(mapSel==='copy'?'#12a36c':'var(--done)'):'var(--card)'}
+  return ROLEC[ROLE(c)]}
+function render(){const o=org,L=o.L0,cx=170,cy=170,Ro=146,Ri=108,sp=2*Math.PI*Ro/L,r=Math.max(2.6,Math.min(10,sp*.42)),ri=Math.max(2,Math.min(8,2*Math.PI*Ri/L*.42));
+  const ang=i=>-Math.PI/2+2*Math.PI*i/L,P=(i,R)=>[cx+R*Math.cos(ang(i)),cy+R*Math.sin(ang(i))];
+  const we=o.h[2]===0?o.len:o.h[2],kid=lastCh?[...lastCh].map(c=>A.LET.indexOf(c)):o.copied?[...o.mem.slice(Math.max(0,we-o.copied),we)]:[];
+  let s=`<circle cx="${cx}" cy="${cy}" r="${Ro}" fill="none" stroke="var(--line)" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="${Ri}" fill="none" stroke="var(--line)" stroke-width="1" stroke-dasharray="2 4"/>`;
+  for(let i=0;i<L;i++){const c=o.mem[i],[x,y]=P(i,Ro),f=nodeFill(i,c),txt=r>=5.2;
+    s+=`<g data-i="${i}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${f}"/>${txt?`<text x="${x.toFixed(1)}" y="${(y+r*.38).toFixed(1)}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="${(r*1.15).toFixed(1)}" fill="${ROLE(c)&&mapSel==='role'?'#fff':'var(--ink)'}">${A.LET[c]}</text>`:''}</g>`}
+  kid.forEach((c,j)=>{if(j>=L)return;const [x,y]=P(j,Ri);s+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${ri.toFixed(1)}" fill="${ROLEC[ROLE(c)]}"/>`});
+  if(justCopied&&!lastCh&&kid.length){const j=kid.length-1,[x1,y1]=P((o.h[1]-1+L)%L,Ro),[x2,y2]=P(j,Ri);s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#12a36c" stroke-width="2.5"/><circle cx="${x2}" cy="${y2}" r="${ri+3}" fill="none" stroke="#12a36c" stroke-width="2.5"/>`}
+  if(o.copied&&!lastCh&&o.h[1]<L){const [x,y]=P(o.h[1],Ro+r+7);s+=`<circle cx="${x}" cy="${y}" r="4" fill="#3d72f5"/>`}
+  if(o.h[3]<L){const [x,y]=P(o.h[3],Ro);s+=`<circle cx="${x}" cy="${y}" r="${r+4}" fill="none" stroke="var(--done)" stroke-width="2" stroke-dasharray="3 3"/>`}
+  if(o.h[0]<L){const [x,y]=P(o.h[0],Ro);s+=`<circle cx="${x}" cy="${y}" r="${r+3.5}" fill="none" stroke="var(--ink)" stroke-width="3"/>`}
+  $('#ring').innerHTML=s;
+  const n=o.mem[o.h[0]];$('#cLetter').textContent=A.LET[n];$('#cName').textContent=A.NAMES[n]+' next';
+  $('#cSay').innerHTML=sayHit?`<b style="font-size:16px;color:var(--done)">${say}</b>`:say;$('#cStep').textContent='step '+o.steps;
+  const ph=$('#cPhase');if(lastCh){ph.textContent='Divided';ph.className='chip2 dv';$('#phB').style.width='100%'}else if(o.copied){ph.textContent=`Copying ${o.copied}/${L}`;ph.className='chip2 cp';$('#phB').style.width=Math.min(100,o.copied/L*100)+'%'}else{ph.textContent=o.alloc?'Getting ready':'Setup';ph.className='chip2';$('#phB').style.width='0%'}
+  $('#earn').innerHTML=earned.length?earned.map(([id,st])=>`<span>${id} <small style="opacity:.75">step ${st}</small></span>`).join(''):'<span style="background:var(--card);color:var(--mut)">none yet</span>';
+  if(lens==='comp')renderIO();
+  if(lens==='cpu'){$('#rA').textContent=bits(o.R[0]);$('#rB').textContent=bits(o.R[1]);$('#rC').textContent=bits(o.R[2]);$('#rS').textContent=o.st[o.act].slice(-3).map(bits).join(' ')||'empty';$('#rI').textContent=o.buf.length?o.buf.map(INAME).join(' '):'none';const lg=$('#log');lg.textContent=logs.slice(-80).join('\n');lg.scrollTop=1e9}}
+const INAME=v=>({15:'A',51:'B',85:'C'})[(v>>>24)&255]||'?';
+function explain(o,buf){const names=buf.map(INAME);for(const t of T){const perms=t.n===1?[[0],[1],[2]]:t.n===2?[[0,1],[1,0],[0,2],[2,0],[1,2],[2,1]]:[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+  for(const q of perms){if(q.some(i=>i>=buf.length))continue;if((t.f(buf[q[0]],buf[q[1]],buf[q[2]])>>>0)===o)return `${t.id}(${q.map(i=>names[i]).join(', ')})`}}return null}
+function renderIO(){if(!lastIO){$('#tt').innerHTML='<span style="grid-column:1/-1">No output yet. Tap "Next output" below.</span>';$('#verd').textContent='';return}
+  const {out,buf,hits}=lastIO;const row=(lab,v,cls)=>`<div style="display:contents" class="${cls||''}"><span>${lab}</span>${[...Array(8)].map((_,b)=>`<i class="${(v>>>(31-b))&1?'on':''}"></i>`).join('')}</div>`;
+  const ins=buf.map(v=>[INAME(v),v]).sort((a,b)=>a[0]<b[0]?-1:1);
+  $('#tt').innerHTML=(ins.length?ins.map(([n,v])=>row('in '+n,v)).join(''):'<span style="grid-column:1/-1">no inputs read yet</span>')+'<div class="sep"></div>'+row('output',out,'o');
+  const ex=explain(out,buf);$('#verd').innerHTML=hits.length?`Output = <b>${ex}</b>. New function earned ✓`:ex?`Output = <b>${ex}</b>, already earned this life.`:'This output matches no function on the ladder.'}
+function stop(){clearInterval(timer);timer=0;$('#oRun').textContent='Run'}
+function runUntil(pred){stop();quiet=true;let r=null;for(let i=0;i<20000;i++){r=step();if(pred(r))break}quiet=false;render()}
+$('#oStep').onclick=()=>{stop();step()};
+$('#oRun').onclick=()=>{if(timer){stop();return}if(lastCh)restart();$('#oRun').textContent='Pause';timer=setInterval(()=>{const k=spdMs<30?6:1;for(let i=0;i<k;i++){if(!timer)break;step()}},spdMs)};
+$('#oNext').onclick=()=>runUntil(r=>r.ev.out!=null||r.ev.divide);
+$('#oDiv').onclick=()=>runUntil(r=>r.ev.divide);
+for(const b of document.querySelectorAll('#spd button'))b.onclick=()=>{spdMs=+b.dataset.v;for(const o of document.querySelectorAll('#spd button'))o.setAttribute('aria-pressed',o===b);if(timer){stop();$('#oRun').click()}};
+for(const b of document.querySelectorAll('#lens button'))b.onclick=()=>{lens=b.dataset.l;for(const o of document.querySelectorAll('#lens button'))o.setAttribute('aria-pressed',o===b);for(const k of ['story','comp','map','cpu'])$('#l-'+k).hidden=k!==lens;render()};
+$('#ring').onclick=e=>{const el=e.target.closest('[data-i]');if(!el)return;const i=+el.dataset.i,c=org.mem[i],m=orgMap&&orgMap[i];
+  $('#tapInfo').innerHTML=`<b class="mono">#${i+1} ${A.LET[c]}</b> · ${A.NAMES[c]}: ${DESC[c]}.`+(heat?` Runs ${heat[i]}× per life.`:'')+(m?` Without it, ${m.rep?'<b>it can’t copy itself</b>':m.lost.length?'it loses <b>'+m.lost.join(', ')+'</b>':'nothing breaks'}.`:'')};
+$('#oBest').onclick=()=>send({cmd:'best'});$('#oRe').onclick=restart;$('#oAnc').onclick=()=>{paraG=null;openOrg(ANC,'Starter organism')};
+function renderLineage(h){if(!h||!h.length){$('#lin').hidden=true;return}$('#lin').hidden=false;
+  const lv=m=>T.reduce((s,t,k)=>s+(m>>k&1?t.v:0),0);
+  $('#linL').innerHTML=h.map(([u,a,b])=>{const g=T.filter((t,k)=>(b>>k&1)&&!(a>>k&1)).map(t=>`<span class="g">+${t.id}</span>`).join(''),l=T.filter((t,k)=>(a>>k&1)&&!(b>>k&1)).map(t=>`<span class="l">${t.id}</span>`).join('');
+    return `<li class="${!g&&l?'loss':''}"><span class="u">update ${u.toLocaleString()} · score ${lv(b)}</span>${g}${l}</li>`}).join('')}
+const RECDEF=[['kids','Most children','children in one life'],['old','Oldest','updates alive'],['fast','Fastest copier','steps to copy itself'],['lvl','Highest score','points from functions'],['long','Longest working genome','instructions'],['short','Shortest working genome','instructions'],['inf','Most infections','hosts infected by one parasite']];
+function drawRecs(){const rows=RECDEF.filter(([k])=>recs[k]);if(!rows.length)return;
+  $('#recs').innerHTML=rows.map(([k,t,unit])=>{const r=recs[k],al=r.alive>=0?`alive at row ${Math.floor(r.alive/GW)+1}, column ${r.alive%GW+1}`:`set at update ${r.u.toLocaleString()}, now gone`;
+    return `<div class="rec"><div><b>${t}</b><br><span class="v">${r.v.toLocaleString()}</span> <span class="sub" style="margin:0">${unit}</span></div><button data-r="${k}">Open</button><small>${k==='inf'?'A parasite, ':''}${r.g.length} instructions · ${al}</small></div>`}).join('');
+  for(const b of document.querySelectorAll('#recs button'))b.onclick=()=>{const k=b.dataset.r,r=recs[k],t=RECDEF.find(x=>x[0]===k)[1];paraG=null;setTab('org');openOrg(r.g,`Record holder: ${t.toLowerCase()}`,[],k==='inf')}}
+$('#fkey').innerHTML='<span><i style="background:#9aa3a3"></i>none</span>'+T.map((t,k)=>`<span><i style="background:${FNCOL[k]}"></i>${t.id}</span>`).join('');
+/* graphs (grid on) */
+function cvs(id){const cv=$(id),w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;cv.width=w*dpr;cv.height=h*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);return [x,w,h]}
+const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};const probe=$('#probe');
+function axes(x,l,t,w,h,nx,ny,c){x.strokeStyle=c;x.lineWidth=1;x.beginPath();for(let i=0;i<=ny;i++){const y=Math.round(t+h*i/ny)+.5;x.moveTo(l,y);x.lineTo(l+w,y)}for(let i=0;i<=nx;i++){const X=Math.round(l+w*i/nx)+.5;x.moveTo(X,t);x.lineTo(X,t+h)}x.stroke()}
+function line(id,key,dig,lg){const [x,w,h]=cvs(id),l=38,t=6,b=20,pw=w-l-6,ph=h-t-b,line=css('--line'),ink=css('--ink'),mut=css('--mut');x.font='12px Instrument Sans,sans-serif';
+  if(hist.length<2){axes(x,l,t,pw,ph,5,4,line);return}const U=hist[hist.length-1].u,U0=hist[0].u,DU=Math.max(1,U-U0);
+  if(lg){const vs=hist.map(p=>p[key]).filter(v=>v>0);if(!vs.length){axes(x,l,t,pw,ph,5,4,line);return}const lo=Math.floor(Math.log10(Math.min(...vs))),hi=Math.max(lo+1,Math.ceil(Math.log10(Math.max(...vs)))),ny=hi-lo;
+    axes(x,l,t,pw,ph,5,ny,line);x.fillStyle=mut;x.textAlign='right';const st=Math.ceil(ny/6);for(let i=0;i<=ny;i++)if((hi-i)%st==0)x.fillText(fmtX(10**(hi-i)),l-4,t+ph*i/ny+4);
+    x.textAlign='center';for(let i=0;i<=5;i++)if(w>420||i%2==0)x.fillText(Math.round(U0+DU*i/5).toLocaleString(),l+pw*i/5,h-4);
+    x.strokeStyle=ink;x.lineWidth=2.2;x.beginPath();let first=true;hist.forEach(p=>{if(!(p[key]>0))return;const X=l+(p.u-U0)/DU*pw,Y=t+ph-(Math.log10(p[key])-lo)/ny*ph;first?x.moveTo(X,Y):x.lineTo(X,Y);first=false});x.stroke();return}
+  axes(x,l,t,pw,ph,5,4,line);const hi=Math.max(1,...hist.map(p=>p[key]))*1.1;
+  x.fillStyle=mut;x.textAlign='right';for(let i=0;i<=4;i++)x.fillText((hi*(4-i)/4).toFixed(hi<8?1:dig),l-4,t+ph*i/4+4);x.textAlign='center';for(let i=0;i<=5;i++)if(w>420||i%2==0)x.fillText(Math.round(U0+DU*i/5).toLocaleString(),l+pw*i/5,h-4);
+  x.strokeStyle=ink;x.lineWidth=2.2;x.beginPath();hist.forEach((p,i)=>{const X=l+(p.u-U0)/DU*pw,Y=t+ph-p[key]/hi*ph;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke()}
+function famOrder(){const kids=new Map();for(const [id,c] of cinfo){if(!kids.has(c.p))kids.set(c.p,[]);kids.get(c.p).push(id)}const out=[];const walk=id=>{out.push(id);(kids.get(id)||[]).sort((a,b)=>cinfo.get(a).born-cinfo.get(b).born).forEach(walk)};walk(0);return out}
+function drawMuller(){const [x,w,h]=cvs('#gM'),l=4,t=4,b=20,pw=w-l-4,ph=h-t-b,line_=css('--line'),mut=css('--mut');bands=[];
+  if(mull.length<2){axes(x,l,t,pw,ph,5,4,line_);return}const ord=famOrder(),pos=new Map(ord.map((id,i)=>[id,i])),U=mull[mull.length-1].u,U0=mull[0].u,DU=Math.max(1,U-U0);
+  mull.forEach((s,i)=>{const x1=l+(s.u-U0)/DU*pw,x0=i?l+(mull[i-1].u-U0)/DU*pw:x1-2;const lst=s.list.slice().sort((a,b)=>(pos.get(a[0])??1e9)-(pos.get(b[0])??1e9));let y=t;const col=[];
+    for(const [id,k] of lst){const hh=k/s.n*ph,c=cinfo.get(id);x.fillStyle=id<0?'#9aa3a3':c?oklch(0.58+0.14*Math.sin(c.phi*Math.PI/180),0.14,c.hue):'#777';x.fillRect(x0,y,x1-x0+.7,hh+.3);col.push([id,y,y+hh]);y+=hh;if(hh>1.5){x.fillStyle='rgba(255,255,255,.55)';x.fillRect(x0,y-.5,x1-x0+.7,1)}}bands.push([x0,x1,col])});
+  axes(x,l,t,pw,ph,5,4,'rgba(255,255,255,.25)');x.fillStyle=mut;x.font='12px Instrument Sans,sans-serif';x.textAlign='center';for(let i=0;i<=5;i++)if(w>420||i%2==0){x.textAlign=i==0?'left':i==5?'right':'center';x.fillText(Math.round(U0+DU*i/5).toLocaleString(),l+pw*i/5,h-4)}}
+$('#gM').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top;const bd=bands.find(b=>X>=b[0]&&X<=b[1]+1);if(!bd)return;const hit=bd[2].find(c=>Y>=c[1]&&Y<=c[2]);if(!hit)return;
+  const c=cinfo.get(hit[0]),last=mull[mull.length-1],now=(last.list.find(z=>z[0]===hit[0])||[0,0])[1],pct=Math.round(now/last.n*100);
+  $('#fInfo').innerHTML=hit[0]<0?`<b>Rare species.</b> All species under 1% of the dish, together. ${last.tot.toLocaleString()} species are alive now.`:hit[0]===0?`<b>The starter species.</b> Still linked to the starter's lineage. Now ${pct}% of the dish.`:`<b>Species founded at update ${c.born.toLocaleString()}</b>${c.p>0?' from the species founded at update '+(cinfo.get(c.p)?cinfo.get(c.p).born.toLocaleString():'?'):' from the starter species'}. Its founder had ${c.len} instructions. Now ${pct}% of the dish.`};
+function scoreDist(){const [x,w,h]=cvs('#gSD'),l=38,t=6,b=20,pw=w-l-6,ph=h-t-b,line_=css('--line'),ink=css('--ink'),mut=css('--mut');x.font='12px Instrument Sans,sans-serif';
+  const MX=T.reduce((a,t)=>a+t.v,0),cnt=new Array(MX+1).fill(0);let n=0;if(snap)for(let i=0;i<snap.f.length;i++)if(snap.f[i]>=0){cnt[level(snap.k[i])]++;n++}
+  let top=0;for(let s=0;s<=MX;s++)if(cnt[s])top=s;const S=Math.max(5,Math.ceil((top+1)/5)*5);axes(x,l,t,pw,ph,5,4,line_);if(!n)return;
+  const hi=Math.max(...cnt)/n*100*1.1;x.fillStyle=mut;x.textAlign='right';for(let i=0;i<=4;i++)x.fillText((hi*(4-i)/4).toFixed(0)+'%',l-4,t+ph*i/4+4);
+  for(let i=0;i<=5;i++){x.textAlign=i==5?'right':'center';x.fillText(Math.round(S*i/5),l+pw*i/5,h-4)}
+  const bw=pw/S;x.fillStyle=ink;for(let s=0;s<S&&s<=MX;s++)if(cnt[s]){const hh=cnt[s]/n*100/hi*ph;x.fillRect(l+s*bw+1,t+ph-hh,Math.max(1,bw-2),hh)}}
+function drawGraphs(){scoreDist();drawMuller();line('#gFit','fit',1,true);line('#gPop','pop',0);line('#gMu','mur',2);line('#gInf','inf',0);line('#gVir','vir',0);line('#gD','lv',0);line('#gLn','len',0);
+  const [x,w,h]=cvs('#gH'),l=46,t=4,b=20,pw=w-l-4,ph=h-t-b,rh=ph/T.length,done=css('--done'),line_=css('--line'),mut=css('--mut');x.font='12px JetBrains Mono,monospace';
+  x.fillStyle=mut;x.textAlign='right';T.forEach((tk,k)=>x.fillText(tk.id,l-5,t+rh*k+rh/2+4));
+  if(hist.length>1){const U=hist[hist.length-1].u,U0=hist[0].u,DU=Math.max(1,U-U0);x.fillStyle=done;
+    hist.forEach((p,i)=>{const x0=l+((i?hist[i-1].u:U0)-U0)/DU*pw,x1=l+(p.u-U0)/DU*pw;T.forEach((tk,k)=>{if(p.fr[k]>0){x.globalAlpha=Math.min(1,p.fr[k]*1.6);x.fillRect(x0,t+rh*k+1,x1-x0+.6,rh-2)}})});x.globalAlpha=1;
+    x.fillStyle=mut;x.textAlign='center';x.font='12px Instrument Sans,sans-serif';for(let i=0;i<=5;i++)if(w>420||i%2==0)x.fillText(Math.round(U0+DU*i/5).toLocaleString(),l+pw*i/5,h-4)}
+  axes(x,l,t,pw,ph,5,T.length,line_)}
+/* guide */
+$('#gL').innerHTML='<tr><td><b>Function</b></td><td><b>What to output</b></td><td><b>Reward</b></td></tr>'+T.map(t=>`<tr><td class="mono">${t.id}</td><td>${t.d}</td><td class="mono">×${2**t.v}</td></tr>`).join('');
+$('#gI').innerHTML=A.NAMES.map((n,i)=>`<tr><td class="mono"><b>${A.LET[i]}</b></td><td class="mono">${n}</td><td>${DESC[i]}</td></tr>`).join('');
+/* tabs, dock */
+function setTab(t){tab=t;send({cmd:'sp',on:t==='graphs'});for(const b of document.querySelectorAll('[data-t]'))b.setAttribute('aria-pressed',b.dataset.t===t);for(const s of ['dish','org','graphs','rec','set','guide'])$('#t-'+s).hidden=s!==t;if(t==='dish')drawDish();if(t==='graphs')drawGraphs();if(t==='rec')drawRecs();$('#dockD').hidden=t==='org';$('#dockO').hidden=t!=='org';if(t!=='org')stop()}
+for(const b of document.querySelectorAll('[data-t]'))b.onclick=()=>setTab(b.dataset.t);
+$('#play').onclick=()=>{running=!running;send({cmd:running?'run':'pause'});$('#play').textContent=running?'Pause':'Run'};
+let arm=0;$('#reset').onclick=e=>{const b=e.currentTarget;if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap to confirm';arm=setTimeout(()=>{b.classList.remove('arm');b.textContent='New dish'},3000);return}clearTimeout(arm);b.classList.remove('arm');b.textContent='New dish';init()};
+new ResizeObserver(drawDish).observe($('#dish'));new ResizeObserver(()=>{if(tab==='graphs')drawGraphs()}).observe($('#gH'));
+{const r=quietRun(ANC,8000);F0=ANC.length/r.n}
+startWorker();init();openOrg(ANC,'Starter organism');
+}
+</script></body></html>
