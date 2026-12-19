@@ -1,0 +1,49 @@
+# Nature
+
+A phone-first evolution sim of a tiny ecosystem.
+
+Each organism is one pixel on a 200 × 100 dish (100 × 100 in Settings). Its genome is a program in a small assembly language, with Avida's heads-based copy loop plus instructions for chemistry, senses and actions. Programs copy themselves, and copies mutate. There are no hard-coded plants or animals: an organism that runs `photo` acts like a plant, and one that runs `bite` and `resp` acts like a predator.
+
+## The chemistry
+
+Every cell holds CO₂ and O₂. Body carbon counts as pure carbon.
+
+- `photo`: CO₂ + light → 1 body carbon + O₂, plus energy.
+- `resp`: 1 body carbon + O₂ → CO₂, plus energy.
+- `bite`: takes carbon from a living organism. The eater keeps 75%; the rest is breathed off as CO₂.
+- Rot: a corpse slowly turns its carbon into CO₂, using O₂.
+
+So CO₂ + O₂ never changes (oxygen), and CO₂ + body carbon + corpse carbon never changes (carbon). Energy is not conserved: it comes from `photo` and `resp`, and every action costs some.
+
+## Other features
+
+- Predators arrive at update 300. A bite works by lock and key: each organism has an 8-bit signature and an 8-bit key gene, and a bite succeeds with chance 1 − (differing bits ÷ 8).
+- Defenses: `shell` (absorbs bites, blocks some light), `thorn` (costs biters energy), `coat` (shell a neighbor), `hurt` (sense a recent bite). Upkeep grows with the square of the points.
+- Bodies: `stick` makes the next child be born bonded to its parent; bonded cells share energy. `fate` passes a number from parent to child, so one genome can make different cell types. A hand-written body plant is included.
+- Save an organism from the Organism tab and start a new dish with it.
+
+The in-app Guide explains every rule and instruction.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `index.html` | The built app. Open it in a browser. |
+| `engine.js` | The simulation. Also loads in Node for the tests. |
+| `page.html` | The app with a `/*ENGINE*/` placeholder where the engine goes. |
+| `tests/` | `instr.js` (each instruction), `t1.js` (starters copy, predators eat), `conserve.js` and `fuzz.js` (exact conservation and invariants under random settings), `bonds.js` (bond stress test), `err.py` (page errors in headless Chromium), `ui.py` (clicks through every control). |
+
+## Build and test
+
+From the repository root:
+
+```
+python3 build.py
+node nature/tests/instr.js
+node nature/tests/t1.js
+node nature/tests/conserve.js
+node nature/tests/fuzz.js
+node nature/tests/bonds.js
+python3 nature/tests/err.py      # needs Playwright and Chromium
+python3 nature/tests/ui.py
+```
