@@ -61,3 +61,21 @@ A running log of short investigations. Newest at the bottom. Each entry says wha
 ## Goal (Spencer, 2026-12-20)
 
 Encourage multicellularity, specialization of cells within a body, and longer genomes. Every feature an organism has should come from its DNA. Bodies are where open-ended growth can happen, because a body can always find new uses for extra code.
+
+---
+
+## 2026-12-20: Red cells scattered in green (symbiosis or bug?)
+
+**Question.** In the old build's Traits view, red cells sit scattered through green plant areas, often in small clumps, and the green survives around them. Is this symbiosis, or a bug?
+
+**Method.** Old engine (commit 180a81f), 100x100 from the plain plant, 2,000 to 2,500 updates, conservation check on. One short run of the new engine.
+
+**Found.** Ordinary predation by predators that stay put. Not symbiosis, not a bug.
+- All red cells descend from the predators dropped at update 300. None evolved from plants, and none ever photosynthesized. Top genome: the dropped predator plus one extra `h-alloc`.
+- They live briefly: median life 5 updates, median 1 child. 23% never gain any carbon.
+- They clump because a child is born next to its parent, into the prey's freed cell. Then they eat each other: 19% of red bites hit red, and most red deaths (669 of 946) come from other reds.
+- Green next to red does worse overall: 37% survive 50 updates, versus 76% elsewhere. It has more children (0.68 vs 0.37 per 50 updates) only because predators open up space in an otherwise full, shaded lawn.
+- The new engine shows the same pattern, and carbon stayed exact.
+- Old-engine bug, now gone: a baby born on a big corpse in a low-oxygen cell could start far above the carbon cap (up to 56 to 80). About 1% of births. The new model has no corpses, so this cannot happen.
+
+**What real symbiosis would need.** A cell that gives something that helps a different genome, and a reason not to kill the partner. Today a predator gains nothing from keeping its prey alive.
