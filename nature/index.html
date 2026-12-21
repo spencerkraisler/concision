@@ -308,13 +308,16 @@ World.prototype.step=function(){const G=this.grid,u=this.update;
 
 // Add n copies of a genome on random cells, replacing whatever is there. Each new organism takes the carbon of the organism
 // it replaces, then tops up to C_0 from the cell's free carbon. The total holds.
-World.prototype.drop=function(g,n){let put=0;const bh=rnd(360),bp=rnd(360);for(let tries=0;put<n&&tries<n*50;tries++){const i=rnd(this.N);
+// Starting color of a spawned organism (lineage hue, phi): red if its genome can bite but not photosynthesize (a predator),
+// green otherwise (a plant). phi 0 is the most saturated shade. Children drift from here as they mutate.
+const startHue=g=>g.includes(LET[OP.bite])&&!g.includes(LET[OP.photo])?25:145;
+World.prototype.drop=function(g,n){let put=0;const bh=startHue(g),bp=0;for(let tries=0;put<n&&tries<n*50;tries++){const i=rnd(this.N);
   const q=this.grid[i];let c=0;if(q){this.unbondAll(q);c=q.c;q.c=0;q.dead=true;this.grid[i]=null}
   const add=Math.max(0,Math.min(Math.min(P.C_0,P.CMAX)-c,this.F[i]));this.F[i]-=add;c+=add;
   if(c<1){this.F[i]+=c;continue}this.place(new Org(g),i,c,bh,bp);put++}return put};
 // The first organism: placed at cell i with up to C_0 carbon taken from free carbon (its own cell first, then neighbours).
 World.prototype.seed=function(g,i){let c=0;const C0=Math.min(P.C_0,P.CMAX),take=k=>{const a=Math.min(C0-c,this.F[k]);this.F[k]-=a;c+=a};take(i);
-  for(let d=0;d<8&&c<C0;d++){const k=this.cell(i,d);if(k>=0)take(k)}this.place(new Org(g),i,c,rnd(360));this.T0=this.totals()};
+  for(let d=0;d<8&&c<C0;d++){const k=this.cell(i,d);if(k>=0)take(k)}this.place(new Org(g),i,c,startHue(g),0);this.T0=this.totals()};
 
 World.prototype.totals=function(){let free=0,live=0;for(let i=0;i<this.N;i++){free+=this.F[i];const o=this.grid[i];if(o)live+=o.c}return {free,live,C:free+live}};
 const mean=a=>{const n=a.length;if(!n)return 0;let t=0;for(const x of a)t+=x;return t/n};
@@ -475,7 +478,7 @@ const DIETC=[hex('#a6abab'),hex('#2e9e45'),hex('#d8452f')],RAMP=['#dce8b4','#c9e
 const SINGLE=hex('#b7bfb9'),BC=new Map();function bodyCol(L){let c=BC.get(L);if(c)return c;const h=(L*137.508)%360;c=oklch(0.62+0.08*Math.sin(L),0.15,h);if(BC.size>5000)BC.clear();BC.set(L,c);return c}
 const EMPTYC=hex('#ffffff'),FREER=['#e2cc9e','#b88447','#5a3412'].map(hex),DEF=['#e8c9e6','#b05fb0','#4a1a5c'].map(hex),NODEF=hex('#b7bfb9');
 const probe=document.createElement('i');probe.hidden=true;document.body.appendChild(probe);const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
-const NOTES={cx:'Kinds of instruction each cell ran in its last copy cycle. Pale: few. Dark: many. Gray: has not divided yet.',c:'Body carbon, from empty to full (12).',free:'Free carbon in each cell. Organisms are hidden. The palest tan is carbon-starved ground: plants there cannot photosynthesize. (White is kept for empty cells in the other views.)',body:'Each multicellular body keeps its own color for as long as it lasts. A body that grew by joining others shows patches of each color. Single cells are gray. White is an empty cell. A darker edge outlines each body.',lin:'Each child inherits its parent\'s color, and every mutation nudges it. Similar colors mean close relatives. Settings → Lineage color drift sets how big each nudge is.',diet:'Green: plant. Red: animal. Gray: has not photosynthesized or bitten yet. Each cell commits on its first photo or bite.',df:'Shell points plus thorns. Gray: no defense. White: empty.'};
+const NOTES={cx:'Kinds of instruction each cell ran in its last copy cycle. Pale: few. Dark: many. Gray: has not divided yet.',c:'Body carbon, from empty to full (12).',free:'Free carbon in each cell. Organisms are hidden. The palest tan is carbon-starved ground: plants there cannot photosynthesize. (White is kept for empty cells in the other views.)',body:'Each multicellular body keeps its own color for as long as it lasts. A body that grew by joining others shows patches of each color. Single cells are gray. White is an empty cell. A darker edge outlines each body.',lin:'Spawned plants start green and spawned predators start red. Each child inherits its parent\'s color, and every mutation nudges it. Similar colors mean close relatives. Settings → Lineage color drift sets how big each nudge is.',diet:'Green: plant. Red: animal. Gray: has not photosynthesized or bitten yet. Each cell commits on its first photo or bite.',df:'Shell points plus thorns. Gray: no defense. White: empty.'};
 function legendBar(lo,hi,lab,stops){const cb=$('#cbar');cb.hidden=!lab;if(!lab)return;$('#cbG').style.background=`linear-gradient(90deg,${stops.map(c=>`rgb(${c})`).join(',')})`;$('#cbLo').textContent=lo;$('#cbHi').textContent=hi;$('#cbT').textContent=lab}
 let off=null;
 function drawDish(){const cv=$('#dish'),AW=snap?snap.W:(P.WIDE?200:100),AH=snap?snap.H:(P.WIDE?200:100);cv.style.aspectRatio=AW+'/'+AH;const w=cv.clientWidth,dpr=devicePixelRatio||1;if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(w*dpr*AH/AW)){cv.width=Math.round(w*dpr);cv.height=Math.round(w*dpr*AH/AW)}const x=cv.getContext('2d');x.clearRect(0,0,cv.width,cv.height);

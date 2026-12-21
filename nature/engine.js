@@ -262,13 +262,16 @@ World.prototype.step=function(){const G=this.grid,u=this.update;
 
 // Add n copies of a genome on random cells, replacing whatever is there. Each new organism takes the carbon of the organism
 // it replaces, then tops up to C_0 from the cell's free carbon. The total holds.
-World.prototype.drop=function(g,n){let put=0;const bh=rnd(360),bp=rnd(360);for(let tries=0;put<n&&tries<n*50;tries++){const i=rnd(this.N);
+// Starting color of a spawned organism (lineage hue, phi): red if its genome can bite but not photosynthesize (a predator),
+// green otherwise (a plant). phi 0 is the most saturated shade. Children drift from here as they mutate.
+const startHue=g=>g.includes(LET[OP.bite])&&!g.includes(LET[OP.photo])?25:145;
+World.prototype.drop=function(g,n){let put=0;const bh=startHue(g),bp=0;for(let tries=0;put<n&&tries<n*50;tries++){const i=rnd(this.N);
   const q=this.grid[i];let c=0;if(q){this.unbondAll(q);c=q.c;q.c=0;q.dead=true;this.grid[i]=null}
   const add=Math.max(0,Math.min(Math.min(P.C_0,P.CMAX)-c,this.F[i]));this.F[i]-=add;c+=add;
   if(c<1){this.F[i]+=c;continue}this.place(new Org(g),i,c,bh,bp);put++}return put};
 // The first organism: placed at cell i with up to C_0 carbon taken from free carbon (its own cell first, then neighbours).
 World.prototype.seed=function(g,i){let c=0;const C0=Math.min(P.C_0,P.CMAX),take=k=>{const a=Math.min(C0-c,this.F[k]);this.F[k]-=a;c+=a};take(i);
-  for(let d=0;d<8&&c<C0;d++){const k=this.cell(i,d);if(k>=0)take(k)}this.place(new Org(g),i,c,rnd(360));this.T0=this.totals()};
+  for(let d=0;d<8&&c<C0;d++){const k=this.cell(i,d);if(k>=0)take(k)}this.place(new Org(g),i,c,startHue(g),0);this.T0=this.totals()};
 
 World.prototype.totals=function(){let free=0,live=0;for(let i=0;i<this.N;i++){free+=this.F[i];const o=this.grid[i];if(o)live+=o.c}return {free,live,C:free+live}};
 const mean=a=>{const n=a.length;if(!n)return 0;let t=0;for(const x of a)t+=x;return t/n};
