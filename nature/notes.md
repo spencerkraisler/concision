@@ -79,3 +79,20 @@ Encourage multicellularity, specialization of cells within a body, and longer ge
 - Old-engine bug, now gone: a baby born on a big corpse in a low-oxygen cell could start far above the carbon cap (up to 56 to 80). About 1% of births. The new model has no corpses, so this cannot happen.
 
 **What real symbiosis would need.** A cell that gives something that helps a different genome, and a reason not to kill the partner. Today a predator gains nothing from keeping its prey alive.
+
+---
+
+## 2026-12-20: Carnivore bug sweep
+
+**Method.** Code review of `bite`, `spend`, diet lock and the predator genome. Instrumented every `bite` call on 100x100 dishes (plant start and body-plant start, 1,500 updates) and checked invariants every 100 updates.
+
+**Invariants: clean.** No plant ever gained bite carbon, no animal ever photosynthesized, no cell went over the cap or lived with under 1 carbon. Carbon stayed exact.
+
+**Bugs found and fixed.**
+1. Unpaid costs were forgiven. When a cost was bigger than the body, `spend` took what was there and dropped the rest. A biter with 1 carbon could hit a prey with 3 thorns, pay 1, and then eat anyway. Now the unpaid part stays as debt, and a biter that can't pay the thorns starves before it eats.
+2. Cells ate their own body. About 1% of real bites hit a cell bonded to the biter. Now `bite` does nothing to a bonded cell. A body does not eat itself.
+
+**Design problems (not fixed).**
+3. Carnivores eat their own kind a lot. Of real bites, 16 to 18% hit an exact clone (siblings, children or parents), and 13 to 15% hit another animal. One cause: every organism starts with signature 0 and key 0, so a lineage's key fits its own signature. The fix belongs with idea 1 in the DNA entry (lock and key as nop labels in the genome).
+4. `kin` exists (genome similarity of the faced organism, 0 to 100) and could let a carnivore spare relatives, but it ran only 0.2% of the time. The hand-written predator doesn't use it.
+5. In body dishes, about 30% of `bite` calls come from plant cells whose genomes carry a stray `bite`. Each such call is blocked but still costs 0.5. That is a real tax on body genomes that hold both letters.
