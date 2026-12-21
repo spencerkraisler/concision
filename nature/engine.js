@@ -12,7 +12,7 @@ var NATURE=(function(){
 // opcode (index into NAMES) to its case number. Removed instructions keep no letter.
 const ALL=("nop-A nop-B nop-C if-n-equ if-less if-label mov-head jmp-head get-head set-flow shift-r shift-l inc dec push pop swap-stk swap add sub nand "+
   "h-copy h-alloc h-divide h-search rotate-r rotate-l photo resp bite move look kin self soil scav shell give hurt send recv coat thorn far jaw leg pump ferm stick unbond nbond fate if-other light rest bud sig").split(" ");
-const REMOVED=new Set(["move","scav","give","jaw","leg","resp","pump","ferm"]);
+const REMOVED=new Set(["move","scav","give","jaw","leg","resp","pump","ferm","sig"]);
 const NAMES=ALL.filter(n=>!REMOVED.has(n)),OPMAP=NAMES.map(n=>ALL.indexOf(n));
 const LET="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".slice(0,NAMES.length),NI=LET.length;
 const OP={};NAMES.forEach((n,i)=>OP[n]=i);const A=n=>LET[OP[n]];
@@ -29,8 +29,6 @@ const P={
   // Experiment switches. KILLB: 0 = a full eater can't
   // kill a bonded cell. BSHADE: 0 = bonded neighbours don't shade. BLOCKFREE: 1 = a plant's blocked bite costs nothing.
   KILLB:0,BSHADE:0,BLOCKFREE:0,
-  // Day and night: a cycle of DAY updates whose last NIGHT updates have no light (DAY 0 = always day).
-  DAY:100,NIGHT:10,
   // RETURN: if predators have died out, a new group arrives every RETURN updates.
   RETURN:200,
   // KIN: genome similarity (k-mer Jaccard) at or above which if-other treats a neighbour as kin.
@@ -55,7 +53,7 @@ const ANC_PREDK="wycagcy"+A("if-other")+A("bite")+"z"+"vfcaxgab";
 const ANC_BODY="wycagc"+A("fate")+"mmcmce"+A("stick")+"rne"+A("thorn")+"y"+A("photo")+A("hurt")+"d"+A("shell")+"vfcaxgab";
 
 function Org(g){this.g=g;this.face=rnd(8);this.world=null;this.i=-1;this.uid=++Org.n;
-  this.c=0;this.debt=0;this.diet=0;this.cxK=0;this.cxU=0;this.life=0;this.cP=0;this.cB=0;this.mu=P.MU;this.hue=0;this.phi=0;this.kids=0;this.dead=false;this.lit=0;this.pend=null;this.arm=0;this.thorn=0;this.sig=[];this.bonds=0;this.stick=false;this.stickV=0;this.fate=0;this.bid=0;this.hurtU=-99;this.inbox=[];this.far=false;this.boot()}
+  this.c=0;this.debt=0;this.diet=0;this.cxK=0;this.cxU=0;this.life=0;this.cP=0;this.cB=0;this.mu=P.MU;this.hue=0;this.phi=0;this.kids=0;this.dead=false;this.lit=0;this.pend=null;this.arm=0;this.thorn=0;this.bonds=0;this.stick=false;this.stickV=0;this.fate=0;this.bid=0;this.hurtU=-99;this.inbox=[];this.far=false;this.boot()}
 Org.n=0;
 Org.prototype.boot=function(){const g=this.g;this.mem=new Uint8Array(g.length*3+4);for(let i=0;i<g.length;i++)this.mem[i]=LET.indexOf(g[i]);
   this.len=g.length;this.L0=g.length;this.alloc=false;this.R=[0,0,0];this.h=[0,0,0,0];this.st=[[],[]];this.act=0;this.rl=[];
@@ -116,8 +114,7 @@ Org.prototype.step=function(ev){const h=this.h,R=this.R,W=this.world;let adv=tru
   case 25:{this.face=(this.face+1)%8;break}
   case 26:{this.face=(this.face+7)%8;break}
   case 27:{const ok=W?W.photo(this):false;if(ev)ev.ok=ok;break}
-  // bite reads its key from the nop label right after it.
-  case 29:{const key=this.label();const t=W?W.bite(this,key):0;if(ev)ev.took=t;break}
+  case 29:{const t=W?W.bite(this):0;if(ev)ev.took=t;break}
   case 31:{const r=this.modReg(1);R[r]=W?W.look(this):0;break}
   case 32:{const r=this.modReg(1);R[r]=W?W.kin(this):-1;break}
   // self: BX = own carbon, CX = diet (0 not yet, 1 plant, 2 animal). soil: BX = free carbon here, CX = in the faced cell.
@@ -135,13 +132,11 @@ Org.prototype.step=function(ev){const h=this.h,R=this.R,W=this.world;let adv=tru
   case 51:{const r=this.modReg(1);R[r]=this.fate;break}
   // if-other: run the next instruction only if the faced cell holds an organism that is not kin (genome similarity under KIN).
   case 52:{const q=W?W.faced(this):null;const ok=!!q&&jac(this.kmers(),q.kmers())<P.KIN;if(!ok)h[0]=(h[0]+1)%this.len;if(ev)ev.cond=ok;break}
-  // light: BX = light units this cell gets this update (0 at night). rest: end this cell's turn now (saves instruction costs).
+  // light: BX = light units this cell gets this update (less when shaded). rest: end this cell's turn now (saves instruction costs).
   // bud: break every bond of this cell and give it a new body id, so its stuck children grow a new body around it.
   case 53:{const r=this.modReg(1);R[r]=this.lit0|0;break}
   case 54:{this.resting=true;break}
   case 55:{if(W)W.bud(this);break}
-  // sig: set this cell's surface signature to the nop label right after it (no label: no signature).
-  case 56:{this.sig=this.label().slice(0,4);break}
   case 49:{if(W)W.unbond(this);break}
   case 50:{const r=this.modReg(1);let b=this.bonds,n=0;while(b){n+=b&1;b>>=1}R[r]=n;break}
   }
@@ -168,18 +163,14 @@ World.prototype.spend=function(o,x){o.debt+=x;if(o.debt>=1){const n=Math.min(Mat
 World.prototype.photo=function(o){const i=o.i;if(o.diet===2||o.lit<=0||this.F[i]<=0||o.c>=P.CMAX)return false;
   if(o.arm>0&&Math.random()>=Math.pow(1-P.SHBLK,o.arm)){o.lit--;return false}
   o.lit--;this.F[i]--;o.c++;o.cP++;o.diet=1;return true};
-// Lock and key, both in the DNA. A cell's signature is the nop label after its last `sig`; a bite's key is the nop label right
-// after that `bite`. Each has up to 4 slots. Chance a bite works = slots that match / 4 (an empty slot matches an empty slot),
-// so a bite with no key works on a cell with no signature.
-World.prototype.match=function(key,q){let m=0;for(let i=0;i<4;i++)if(key[i]===q.sig[i])m++;return m/4};
-// bite: living organisms only, never a cell bonded to the biter. Costs EBITE per try. Plants (cells that ever photosynthesized) can't bite. Misses on lock and
-// key. The target is marked hurt, and each of its thorns costs the biter THIT. A shell point absorbs the bite. Otherwise the
+// bite: living organisms only, never a cell bonded to the biter. Costs EBITE per try. Plants (cells that ever photosynthesized) can't bite. There is no lock
+// and key: a bite always lands unless a defense stops it. The target is marked hurt, and each of its thorns costs the biter THIT. A shell point absorbs the bite. Otherwise the
 // eater takes up to BITE carbon, sized to what it can hold; it keeps EFF of it and the rest drops to free carbon. A full eater
 // kills instead (costs EKILL), freeing the cell for its waiting child. A bite that takes carbon or kills makes the cell an animal.
-World.prototype.bite=function(o,key){key=key||[];if(o.diet===1&&P.BLOCKFREE)return 0;this.spend(o,P.EBITE);if(o.diet===1||!P.PRED)return 0;const j=this.facedIndex(o);if(j<0)return 0;
+World.prototype.bite=function(o){if(o.diet===1&&P.BLOCKFREE)return 0;this.spend(o,P.EBITE);if(o.diet===1||!P.PRED)return 0;const j=this.facedIndex(o);if(j<0)return 0;
   const q=this.grid[j];if(!q||q===o)return 0;
   // A cell can't bite a cell it is bonded to: a body does not eat itself.
-  if(o.bonds>>o.face&1)return 0;if(Math.random()>=this.match(key,q))return 0;
+  if(o.bonds>>o.face&1)return 0;
   q.hurtU=this.update;if(q.thorn){this.spend(o,P.THIT*q.thorn);if(o.c<=0)return 0}
   if(q.arm>0){q.arm--;return 0}
   if(o.c>=P.CMAX){if(q.bonds&&!P.KILLB)return 0;this.spend(o,P.EKILL);o.diet=2;this.die(q,'killed');this.place2(o);return 0}
@@ -214,8 +205,6 @@ World.prototype.look=function(o){const j=this.facedIndex(o);if(j<0)return 3;if(t
 World.prototype.kin=function(o){const j=this.facedIndex(o),q=j<0?null:this.grid[j];if(!q)return -1;return Math.round(100*jac(o.kmers(),q.kmers()))};
 
 // Death: all body carbon goes back to free carbon in the cell.
-// Night: the last NIGHT updates of every DAY-update cycle.
-World.prototype.night=function(){return P.DAY>0&&P.NIGHT>0&&this.update%P.DAY>=P.DAY-P.NIGHT};
 // bud: cut all bonds and start a new body id, so this cell's stuck children found a new body instead of rejoining the old one.
 World.prototype.bud=function(o){this.unbondAll(o);o.bid=o.uid};
 World.prototype.die=function(o,why){if(o.dead)return;this.unbondAll(o);o.dead=true;this.grid[o.i]=null;this.F[o.i]+=o.c;o.c=0;this.deaths[why]++};
@@ -261,7 +250,7 @@ World.prototype.step=function(){const G=this.grid,u=this.update;
     // Shading: every SHADE living neighbours take one light unit away, down to 1. Cells bonded to it don't count (BSHADE 0):
     // a body arranges its cells so they don't shade each other.
     let nb=0;if(P.SHADE>0)for(let d=0;d<8;d++){const k=this.cell(o.i,d);if(k>=0&&G[k]&&(P.BSHADE||!(o.bonds>>d&1)))nb++}
-    o.lit=this.night()?0:P.SHADE>0?Math.max(1,P.LIGHT-Math.floor(nb/P.SHADE)):P.LIGHT;o.lit0=o.lit;o.life++;
+    o.lit=P.SHADE>0?Math.max(1,P.LIGHT-Math.floor(nb/P.SHADE)):P.LIGHT;o.lit0=o.lit;o.life++;
     if(o.life>P.LIFE){this.die(o,'age');continue}
     this.spend(o,P.UPK+P.UPKQ*(o.arm*o.arm+o.thorn*o.thorn)+P.UPKB*pc8(o.bonds));
     if(o.c<=0){this.die(o,'starved');continue}
@@ -289,7 +278,7 @@ World.prototype.stats=function(){let n=0,pl=0,an=0,un=0,sh=0,th=0,kmax=0;const L
   for(let i=0;i<this.N;i++){const o=this.grid[i];if(!o)continue;n++;if(o.arm>0)sh++;if(o.thorn>0)th++;L.push(o.g.length);M.push(o.mu);
     if(o.cxK){K.push(o.cxK);U.push(o.cxU);if(o.cxK>kmax)kmax=o.cxK}
     if(o.diet===1)pl++;else if(o.diet===2)an++;else un++}
-  const t=this.totals(),bd=this._bd=this.bodies();return {update:this.update,night:this.night(),bodies:bd.nb,inBodies:bd.cells,bigBody:bd.big,avgBody:bd.avg,n,shelled:sh,thorny:th,plants:pl,animals:an,undecided:un,
+  const t=this.totals(),bd=this._bd=this.bodies();return {update:this.update,bodies:bd.nb,inBodies:bd.cells,bigBody:bd.big,avgBody:bd.avg,n,shelled:sh,thorny:th,plants:pl,animals:an,undecided:un,
     avgLen:mean(L),avgMu:mean(M),cxK:mean(K),cxKmax:kmax,cxU:mean(U),...t,births:this.births,aborts:this.aborts,deaths:{...this.deaths}}};
 
 return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_PREDK,ANC_BODY};
