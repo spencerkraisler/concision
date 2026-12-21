@@ -43,7 +43,7 @@ async def main():
         await pg.click('.tabs [data-t=graphs]');await pg.wait_for_timeout(800)
         # settings: toggle everything
         await pg.click('.tabs [data-t=set]')
-        for sel in ['[data-p=PRED] [data-v="0"]','[data-p=PRED] [data-v="1"]','[data-p=LIGHT] [data-v="1"]','[data-p=LIGHT] [data-v="6"]','[data-p=MUEVO] [data-v="0"]','[data-p=MU] [data-v="0.02"]','[data-p=MUEVO] [data-v="1"]','[data-p=MU] [data-v="0.0075"]','[data-p=WIDE] [data-v="1"]']:
+        for sel in ['[data-p=PRED] [data-v="0"]','[data-p=PRED] [data-v="1"]','[data-p=LIGHT] [data-v="1"]','[data-p=LIGHT] [data-v="6"]','[data-p=MUEVO] [data-v="0"]','[data-p=MU] [data-v="0.02"]','[data-p=MUEVO] [data-v="1"]','[data-p=MU] [data-v="0.0075"]','[data-p=NIGHT] [data-v="0"]','[data-p=NIGHT] [data-v="10"]','[data-p=HSTEP] [data-v="30"]','[data-p=WIDE] [data-v="1"]']:
             await pg.click(sel);await pg.wait_for_timeout(80)
         await pg.click('#reset');await pg.click('#reset');await pg.wait_for_timeout(3000)
         ar=await pg.evaluate("document.querySelector('#dish').style.aspectRatio")

@@ -22,10 +22,11 @@ const prey=(w,c,g)=>w.place(new N.Org(g||'zzzzzzzz'),13,c,0,0);
 {P.PRED=0;const {w,o}=one('bite',(w)=>{prey(w,3)});P.PRED=1;if(o.c!==5||!w.grid[13])bad('bite with predation off')}
 {P.EFF=0.5;const {w,o}=one('bite',(w)=>{prey(w,8)});P.EFF=1;if(o.c!==7||w.grid[13].c!==4||w.F[13]!==7)bad('lossy bite drops carbon')}
 {const {w,o}=one('bite',(w,o)=>{const q=prey(w,8);q.thorn=2});if(w.grid[13].hurtU!==w.update||o.c!==9-4||w.F[12]!==9)bad('thorns and hurt '+o.c)}
-{const {w,o}=one('bite',(w,o)=>{o.key=255;prey(w,8)});if(o.c!==5||w.grid[13].c!==8)bad('bite misses on opposite key')}
+{const w=new N.World(5,5);for(let i=0;i<w.N;i++){w.grid[i]=null;w.F[i]=5}const o=w.place(new N.Org(L[O.bite]+'aaaa'+'zzzz'),12,5,0,0);o.face=0;const q=w.place(new N.Org('zzzzzzzz'),13,8,0,0);q.sig=[1,1,1,1];o.step(null);if(o.c!==5||q.c!==8||o.h[0]!==5)bad('bite misses on opposite key, and reads its key label')}
+{const {w,o}=one('sig',(w,o)=>{o.mem[1]=0;o.mem[2]=2;o.mem[3]=1});if(o.sig.join()!=='0,2,1')bad('sig sets signature '+o.sig)}
 {const {w,o}=one('bite',(w,o)=>{const q=prey(w,8);w.link(o,0,q)});if(o.c!==5||w.grid[13].c!==8)bad('bite on own body cell does nothing')}
 {const {w,o}=one('bite',(w,o)=>{o.c=2;const q=prey(w,8);q.thorn=3});if(o.c!==0||w.grid[13].c!==8)bad('biter that cannot pay thorns starves before eating')}
-{const w=new N.World(5,5);const a=new N.Org('zz'),b=new N.Org('zz');a.key=0b1111;b.sig=0b1100;if(!near(w.match(a,b),6/8))bad('match')}
+{const w=new N.World(5,5);const b=new N.Org('zz');b.sig=[0,2];if(!near(w.match([0,1],b),3/4)||!near(w.match([],new N.Org('zz')),1)||!near(w.match([0,2],b),1))bad('match')}
 {const {w,o}=one('shell');if(o.arm!==1||o.c!==3||w.F[12]!==7)bad('shell')}
 {const {w,o}=one('shell',(w,o)=>{o.arm=P.AMAX});if(o.arm!==P.AMAX||o.c!==5)bad('shell at max')}
 {const {w,o}=one('shell',(w,o)=>{o.c=2});if(o.arm!==0||o.c!==2)bad('shell too poor')}
