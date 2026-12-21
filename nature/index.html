@@ -184,8 +184,8 @@ World.prototype.faced=function(o){const j=this.facedIndex(o);return j<0?null:thi
 
 // --- carbon ---
 // spend: a cost of x carbon. Costs pile up in o.debt; each whole unit burns one body carbon into free carbon in the cell.
-// If the body runs out, the cell starves (it dies at the end of the instruction).
-World.prototype.spend=function(o,x){o.debt+=x;if(o.debt>=1){const n=Math.min(Math.floor(o.debt),o.c);o.debt-=Math.floor(o.debt);o.c-=n;this.F[o.i]+=n}};
+// If the body runs out, the cell starves (it dies at the end of the instruction). An unpaid cost stays as debt; it is never forgiven.
+World.prototype.spend=function(o,x){o.debt+=x;if(o.debt>=1){const n=Math.min(Math.floor(o.debt),o.c);o.debt-=n;o.c-=n;this.F[o.i]+=n}};
 // photo: one free carbon in the cell + one light unit -> one body carbon. Fails if the cell is an animal, has no light left,
 // has no free carbon, or is full. Each shell point blocks SHBLK of the light (the light unit is spent, the step fails).
 World.prototype.photo=function(o){const i=o.i;if(o.diet===2||o.lit<=0||this.F[i]<=0||o.c>=P.CMAX)return false;
@@ -194,13 +194,15 @@ World.prototype.photo=function(o){const i=o.i;if(o.diet===2||o.lit<=0||this.F[i]
 // Lock and key: chance a bite works = 1 - (differing bits of eater key and target signature) / 8.
 const pop8=x=>{let n=0;while(x){n+=x&1;x>>=1}return n};
 World.prototype.match=function(o,q){return 1-pop8((o.key^q.sig)&255)/8};
-// bite: living organisms only. Costs EBITE per try. Plants (cells that ever photosynthesized) can't bite. Misses on lock and
+// bite: living organisms only, never a cell bonded to the biter. Costs EBITE per try. Plants (cells that ever photosynthesized) can't bite. Misses on lock and
 // key. The target is marked hurt, and each of its thorns costs the biter THIT. A shell point absorbs the bite. Otherwise the
 // eater takes up to BITE carbon, sized to what it can hold; it keeps EFF of it and the rest drops to free carbon. A full eater
 // kills instead (costs EKILL), freeing the cell for its waiting child. A bite that takes carbon or kills makes the cell an animal.
 World.prototype.bite=function(o){this.spend(o,P.EBITE);if(o.diet===1||!P.PRED)return 0;const j=this.facedIndex(o);if(j<0)return 0;
-  const q=this.grid[j];if(!q||q===o)return 0;if(Math.random()>=this.match(o,q))return 0;
-  q.hurtU=this.update;if(q.thorn)this.spend(o,P.THIT*q.thorn);
+  const q=this.grid[j];if(!q||q===o)return 0;
+  // A cell can't bite a cell it is bonded to: a body does not eat itself.
+  if(o.bonds>>o.face&1)return 0;if(Math.random()>=this.match(o,q))return 0;
+  q.hurtU=this.update;if(q.thorn){this.spend(o,P.THIT*q.thorn);if(o.c<=0)return 0}
   if(q.arm>0){q.arm--;return 0}
   if(o.c>=P.CMAX){this.spend(o,P.EKILL);o.diet=2;this.die(q,'killed');this.place2(o);return 0}
   const t=Math.max(0,Math.min(P.BITE,q.c,Math.ceil((P.CMAX-o.c)/P.EFF)));if(!t)return 0;
@@ -401,7 +403,7 @@ return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_BO
 <h2>Instructions</h2><table id="gI"></table>
 </section>
 </main>
-<div class="dock"><div><button id="play">Pause</button><span id="dU" class="mono">update 0</span><button class="reset" id="reset">New dish</button></div></div>
+<div class="dock"><div><button id="play">Pause</button><button id="step" hidden>Step</button><span id="dU" class="mono">update 0</span><button class="reset" id="reset">New dish</button></div></div>
 <script>
 function runner(NT,send){let w=null,run=false,ep=0,t=0;const P=NT.P;
  function snap(){const N=w.N,bd=new Uint8Array(N),bl=new Uint32Array(N),fr=new Uint8Array(N),df=new Uint8Array(N),k=new Uint8Array(N),hu=new Uint16Array(N),ph=new Uint16Array(N),di=new Uint8Array(N),c=new Uint8Array(N),cx=new Uint8Array(N),bk=new Uint32Array(N),B=w._bd||w.bodies();
@@ -411,6 +413,7 @@ function runner(NT,send){let w=null,run=false,ep=0,t=0;const P=NT.P;
  return m=>{if(m.cmd==='init'){ep=m.ep;Object.assign(P,m.p);w=new NT.World(m.W,m.H,m.anc);send({ep,type:'tick',st:w.stats(),snap:snap()})}
   else if(m.cmd==='set')Object.assign(P,m.p);
   else if(m.cmd==='run'){run=true;if(!t)loop()}else if(m.cmd==='pause')run=false;
+  else if(m.cmd==='step'&&w&&!run){w.step();send({ep,type:'tick',st:w.stats(),snap:snap()})}
   else if(m.cmd==='body'&&w){w.drop(NT.ANC_BODY,20);send({ep,type:'tick',st:w.stats(),snap:snap()})}
   else if(m.cmd==='pred'&&w){w.drop(NT.ANC_PRED,20);send({ep,type:'tick',st:w.stats(),snap:snap()})}
   else if(m.cmd==='get'){const o=w&&w.grid[m.i];let bsz=0;if(o&&o.bonds){const B=w.bodies(),L=B.lab[m.i];for(let k=0;k<w.N;k++)if(B.lab[k]===L)bsz++}
@@ -443,34 +446,36 @@ function oklch(L,C,H){const h=H*Math.PI/180,a=C*Math.cos(h),b=C*Math.sin(h),l=(L
 const TC=new Map();function torus(H,phi){const k=H*360+phi;let c=TC.get(k);if(c)return c;const f=phi*Math.PI/180;c=oklch(0.66+0.19*Math.sin(f),0.066+0.03*Math.cos(f),H);TC.set(k,c);return c}
 const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
 function grad(stops,t){t=Math.max(0,Math.min(1,t))*(stops.length-1);const i=Math.min(stops.length-2,Math.floor(t)),f=t-i,a=stops[i],b=stops[i+1];return [0,1,2].map(j=>Math.round(a[j]*(1-f)+b[j]*f))}
-const DIETC=[hex('#a6abab'),hex('#2e9e45'),hex('#d8452f')],RAMP=['#f3efe0','#c9e3c4','#7cc7a8','#2f9e98','#1d6f8e','#2b3f7a','#3a1f5c'].map(hex),CXR=['#f6e8c8','#e7a84a','#c4482f','#6b1f4f','#2a1240'].map(hex);
-const SINGLE=hex('#dfe3dd'),BC=new Map();function bodyCol(L){let c=BC.get(L);if(c)return c;const h=(L*137.508)%360;c=oklch(0.62+0.08*Math.sin(L),0.15,h);if(BC.size>5000)BC.clear();BC.set(L,c);return c}
-const FREER=['#f7f3ea','#c79a5e','#6b3f17'].map(hex),DEF=['#e8c9e6','#b05fb0','#4a1a5c'].map(hex),NODEF=hex('#dfe2dc');
+const DIETC=[hex('#a6abab'),hex('#2e9e45'),hex('#d8452f')],RAMP=['#dce8b4','#c9e3c4','#7cc7a8','#2f9e98','#1d6f8e','#2b3f7a','#3a1f5c'].map(hex),CXR=['#efcf8a','#e7a84a','#c4482f','#6b1f4f','#2a1240'].map(hex);
+const SINGLE=hex('#b7bfb9'),BC=new Map();function bodyCol(L){let c=BC.get(L);if(c)return c;const h=(L*137.508)%360;c=oklch(0.62+0.08*Math.sin(L),0.15,h);if(BC.size>5000)BC.clear();BC.set(L,c);return c}
+const EMPTYC=hex('#ffffff'),FREER=['#e2cc9e','#b88447','#5a3412'].map(hex),DEF=['#e8c9e6','#b05fb0','#4a1a5c'].map(hex),NODEF=hex('#b7bfb9');
 const probe=document.createElement('i');probe.hidden=true;document.body.appendChild(probe);const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
-const NOTES={cx:'Kinds of instruction each cell ran in its last copy cycle. Pale: few. Dark: many. Gray: has not divided yet.',c:'Body carbon, from empty to full (12).',free:'Free carbon in each cell. Organisms are hidden. A pale patch is carbon-starved ground: plants there cannot photosynthesize.',body:'Each multicellular body keeps its own color for as long as it lasts. A body that grew by joining others shows patches of each color. Single cells are pale gray. A darker edge outlines each body.',lin:'Each child inherits its parent\'s color, and every mutation nudges it. Similar colors mean close relatives. Settings → Lineage color drift sets how big each nudge is.',diet:'Green: plant. Red: animal. Gray: has not photosynthesized or bitten yet. Each cell commits on its first photo or bite.',df:'Shell points plus thorns. Light gray: no defense.'};
+const NOTES={cx:'Kinds of instruction each cell ran in its last copy cycle. Pale: few. Dark: many. Gray: has not divided yet.',c:'Body carbon, from empty to full (12).',free:'Free carbon in each cell. Organisms are hidden. The palest tan is carbon-starved ground: plants there cannot photosynthesize. (White is kept for empty cells in the other views.)',body:'Each multicellular body keeps its own color for as long as it lasts. A body that grew by joining others shows patches of each color. Single cells are gray. White is an empty cell. A darker edge outlines each body.',lin:'Each child inherits its parent\'s color, and every mutation nudges it. Similar colors mean close relatives. Settings → Lineage color drift sets how big each nudge is.',diet:'Green: plant. Red: animal. Gray: has not photosynthesized or bitten yet. Each cell commits on its first photo or bite.',df:'Shell points plus thorns. Gray: no defense. White: empty.'};
 function legendBar(lo,hi,lab,stops){const cb=$('#cbar');cb.hidden=!lab;if(!lab)return;$('#cbG').style.background=`linear-gradient(90deg,${stops.map(c=>`rgb(${c})`).join(',')})`;$('#cbLo').textContent=lo;$('#cbHi').textContent=hi;$('#cbT').textContent=lab}
 let off=null;
 function drawDish(){const cv=$('#dish'),AW=snap?snap.W:(P.WIDE?200:100),AH=snap?snap.H:(P.WIDE?200:100);cv.style.aspectRatio=AW+'/'+AH;const w=cv.clientWidth,dpr=devicePixelRatio||1;if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(w*dpr*AH/AW)){cv.width=Math.round(w*dpr);cv.height=Math.round(w*dpr*AH/AW)}const x=cv.getContext('2d');x.clearRect(0,0,cv.width,cv.height);
   $('#modeNote').textContent=NOTES[mode];const K=(c,t)=>`<span><i style="background:${c}"></i>${t}</span>`;
-  const KE=K('var(--card);outline:1px solid var(--line)','empty cell');
-  $('#dkey').innerHTML=mode==='free'?'':(mode==='diet'?K('#2e9e45','plant')+K('#d8452f','animal')+K('#a6abab','not yet'):mode==='body'?K('#5a9bd4','one body')+K('#dfe3dd','single cell'):mode==='lin'?K('#8e9bb3','relatives look alike'):mode==='df'?K('#dfe2dc','no defense'):'')+KE+(mode!=='free'?K('#2b3a3c','dark edge: body outline'):'');
+  const KE=K('#ffffff;outline:1px solid var(--line)','empty cell');
+  $('#dkey').innerHTML=mode==='free'?'':(mode==='diet'?K('#2e9e45','plant')+K('#d8452f','animal')+K('#a6abab','not yet'):mode==='body'?K('#5a9bd4','one body')+K('#b7bfb9','single cell'):mode==='lin'?K('#8e9bb3','relatives look alike'):mode==='df'?K('#b7bfb9','no defense'):'')+KE+(mode!=='free'?K('#2b3a3c','dark edge: body outline'):'');
   if(mode==='c')legendBar('0','12','body carbon',RAMP);else if(mode==='cx')legendBar('1','30+','kinds of instruction used',CXR);else if(mode==='df')legendBar('1','6+','shell points + thorns',DEF);else if(mode==='free')legendBar('0','20+','free carbon in the cell',FREER);else legendBar(0,0,'',[]);
   if(!snap)return;const W=snap.W,H=snap.H,N=W*H,S=4,WW=W*S,HH=H*S;if(!off||off.width!==WW||off.height!==HH){off=document.createElement('canvas');off.width=WW;off.height=HH}
   const ox=off.getContext('2d'),img=ox.createImageData(WW,HH),D=img.data;const lines=mode!=='free';
   const put=(x,y,c)=>{const p=(y*WW+x)*4;D[p]=c[0];D[p+1]=c[1];D[p+2]=c[2];D[p+3]=255};
   for(let i=0;i<N;i++){let c=null;const k=snap.k[i];
     if(mode==='free')c=grad(FREER,snap.fr[i]/20);
-    else if(k===1){if(mode==='lin')c=torus(snap.hu[i],snap.ph[i]);else if(mode==='body')c=snap.bl[i]?bodyCol(snap.bl[i]):SINGLE;else if(mode==='diet')c=DIETC[snap.di[i]];else if(mode==='c')c=grad(RAMP,snap.c[i]/12);else if(mode==='cx')c=snap.cx[i]?grad(CXR,(snap.cx[i]-1)/29):DIETC[0];else c=snap.df[i]?grad(DEF,snap.df[i]/6):NODEF}
+    else if(k!==1)c=EMPTYC;
+    else{if(mode==='lin')c=torus(snap.hu[i],snap.ph[i]);else if(mode==='body')c=snap.bl[i]?bodyCol(snap.bl[i]):SINGLE;else if(mode==='diet')c=DIETC[snap.di[i]];else if(mode==='c')c=grad(RAMP,snap.c[i]/12);else if(mode==='cx')c=snap.cx[i]?grad(CXR,(snap.cx[i]-1)/29):DIETC[0];else c=snap.df[i]?grad(DEF,snap.df[i]/6):NODEF}
     if(!c)continue;const x0=(i%W)*S,y0=Math.floor(i/W)*S;for(let dy=0;dy<S;dy++)for(let dx=0;dx<S;dx++)put(x0+dx,y0+dy,c)}
   // Bodies are drawn as one blob with a darker outline (like a membrane). A cell's side is outlined when the cell next to it
-  // is not in the same body (bk is the connected-body label). An inner corner pixel is darkened when both side neighbours
+  // is not in the same body (bk is the connected-body label). Where two bodies touch, only one of them draws the shared
+  // side (the left or upper cell, on its right or bottom edge), so the line between them is as thin as any other. An inner corner pixel is darkened when both side neighbours
   // are in the body but the diagonal one is not, so the outline has no notches.
-  if(lines){const bk=snap.bk,same=(x,y,L)=>x>=0&&y>=0&&x<W&&y<H&&bk[y*W+x]===L;
+  if(lines){const bk=snap.bk,same=(x,y,L)=>x>=0&&y>=0&&x<W&&y<H&&bk[y*W+x]===L,body=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&bk[y*W+x]>0;
     for(let i=0;i<N;i++){const L=bk[i];if(!L||snap.k[i]!==1)continue;const x=i%W,y=Math.floor(i/W),x0=x*S,y0=y*S;
       const p0=(y0*WW+x0+1)*4+WW*4,c=[Math.round(D[p0]*0.55),Math.round(D[p0+1]*0.55),Math.round(D[p0+2]*0.55)];
       const r=same(x+1,y,L),l=same(x-1,y,L),dn=same(x,y+1,L),up=same(x,y-1,L);
-      if(!r)for(let t=0;t<S;t++)put(x0+S-1,y0+t,c);if(!l)for(let t=0;t<S;t++)put(x0,y0+t,c);
-      if(!dn)for(let t=0;t<S;t++)put(x0+t,y0+S-1,c);if(!up)for(let t=0;t<S;t++)put(x0+t,y0,c);
+      if(!r)for(let t=0;t<S;t++)put(x0+S-1,y0+t,c);if(!l&&!body(x-1,y))for(let t=0;t<S;t++)put(x0,y0+t,c);
+      if(!dn)for(let t=0;t<S;t++)put(x0+t,y0+S-1,c);if(!up&&!body(x,y-1))for(let t=0;t<S;t++)put(x0+t,y0,c);
       if(r&&dn&&!same(x+1,y+1,L))put(x0+S-1,y0+S-1,c);if(l&&dn&&!same(x-1,y+1,L))put(x0,y0+S-1,c);
       if(r&&up&&!same(x+1,y-1,L))put(x0+S-1,y0,c);if(l&&up&&!same(x-1,y-1,L))put(x0,y0,c)}}
   ox.putImageData(img,0,0);x.imageSmoothingEnabled=false;x.drawImage(off,0,0,cv.width,cv.height);
@@ -537,7 +542,9 @@ P.WIDE=0;
 $$('#t-set .seg').forEach(g=>{const k=g.dataset.p,cur=()=>P[k];const mark=()=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v)===String(cur())));mark();
   g.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;P[k]=+v;send({cmd:'set',p:{[k]:+v}});mark()})});
 $('#seedP').onclick=()=>{send({cmd:'pred',ep});closeMenus()};$('#seedB').onclick=()=>{send({cmd:'body',ep});closeMenus()};
-$('#play').onclick=()=>{running=!running;$('#play').textContent=running?'Pause':'Run';send({cmd:running?'run':'pause'})};
+$('#play').onclick=()=>{running=!running;$('#play').textContent=running?'Pause':'Run';$('#step').hidden=running;send({cmd:running?'run':'pause'})};
+// Step: while paused, advance exactly one update.
+$('#step').onclick=()=>{if(!running)send({cmd:'step',ep})};
 let armT=0;$('#reset').onclick=()=>{const b=$('#reset');if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again';clearTimeout(armT);armT=setTimeout(()=>{b.classList.remove('arm');b.textContent='New dish'},2500);return}b.classList.remove('arm');b.textContent='New dish';init()};
 $('#gI').innerHTML=NT.NAMES.map((n,c)=>`<tr><td class="mono"><b>${NT.LET[c]}</b></td><td class="mono">${n}</td><td>${DS(c)}</td></tr>`).join('');
 addEventListener('resize',()=>{drawDish();if(tab==='graphs')drawGraphs()});

@@ -23,6 +23,8 @@ const prey=(w,c,g)=>w.place(new N.Org(g||'zzzzzzzz'),13,c,0,0);
 {P.EFF=0.5;const {w,o}=one('bite',(w)=>{prey(w,8)});P.EFF=1;if(o.c!==7||w.grid[13].c!==4||w.F[13]!==7)bad('lossy bite drops carbon')}
 {const {w,o}=one('bite',(w,o)=>{const q=prey(w,8);q.thorn=2});if(w.grid[13].hurtU!==w.update||o.c!==9-4||w.F[12]!==9)bad('thorns and hurt '+o.c)}
 {const {w,o}=one('bite',(w,o)=>{o.key=255;prey(w,8)});if(o.c!==5||w.grid[13].c!==8)bad('bite misses on opposite key')}
+{const {w,o}=one('bite',(w,o)=>{const q=prey(w,8);w.link(o,0,q)});if(o.c!==5||w.grid[13].c!==8)bad('bite on own body cell does nothing')}
+{const {w,o}=one('bite',(w,o)=>{o.c=2;const q=prey(w,8);q.thorn=3});if(o.c!==0||w.grid[13].c!==8)bad('biter that cannot pay thorns starves before eating')}
 {const w=new N.World(5,5);const a=new N.Org('zz'),b=new N.Org('zz');a.key=0b1111;b.sig=0b1100;if(!near(w.match(a,b),6/8))bad('match')}
 {const {w,o}=one('shell');if(o.arm!==1||o.c!==3||w.F[12]!==7)bad('shell')}
 {const {w,o}=one('shell',(w,o)=>{o.arm=P.AMAX});if(o.arm!==P.AMAX||o.c!==5)bad('shell at max')}
@@ -48,7 +50,7 @@ const prey=(w,c,g)=>w.place(new N.Org(g||'zzzzzzzz'),13,c,0,0);
 {const {w,o}=one('stick',(w,o)=>{o.R[1]=7});o.pend='wycagcyBvfcaxgab';o.c=10;o.face=0;w.place2(o);const k=w.grid[13];if(!k||k.fate!==7)bad('stick passes fate')}
 {const {w,o}=one('fate',(w,o)=>{o.fate=5});if(o.R[1]!==5)bad('fate')}
 // spend: costs pile up as debt and burn whole carbon units into the cell's free carbon.
-{const w=new N.World(5,5);for(let i=0;i<w.N;i++){w.grid[i]=null;w.F[i]=0}const o=w.place(new N.Org('zzzzzzzz'),12,3,0,0);w.spend(o,0.6);if(o.c!==3||!near(o.debt,0.6))bad('spend below one');w.spend(o,0.6);if(o.c!==2||w.F[12]!==1||!near(o.debt,0.2))bad('spend crosses one');w.spend(o,10);if(o.c!==0||w.F[12]!==3)bad('spend cannot go negative')}
+{const w=new N.World(5,5);for(let i=0;i<w.N;i++){w.grid[i]=null;w.F[i]=0}const o=w.place(new N.Org('zzzzzzzz'),12,3,0,0);w.spend(o,0.6);if(o.c!==3||!near(o.debt,0.6))bad('spend below one');w.spend(o,0.6);if(o.c!==2||w.F[12]!==1||!near(o.debt,0.2))bad('spend crosses one');w.spend(o,10);if(o.c!==0||w.F[12]!==3||!near(o.debt,8.2))bad('spend cannot go negative, unpaid debt stays '+o.debt)}
 // shading
 {const w=new N.World(5,5);for(let i=0;i<w.N;i++)w.grid[i]=null;const o=w.place(new N.Org('zzzzzzzzz'),12,5,0,0);for(let d=0;d<8;d++)w.place(new N.Org('zzzzzzzz'),w.cell(12,d),3,0,0);w.T0=w.totals();o.born=-1;w.step();if(o.lit!==Math.max(1,P.LIGHT-Math.floor(8/P.SHADE)))bad('shading lit '+o.lit)}
 // sharing: whole carbon units flow from fuller to emptier; death returns carbon and clears bonds

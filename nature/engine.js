@@ -138,8 +138,8 @@ World.prototype.faced=function(o){const j=this.facedIndex(o);return j<0?null:thi
 
 // --- carbon ---
 // spend: a cost of x carbon. Costs pile up in o.debt; each whole unit burns one body carbon into free carbon in the cell.
-// If the body runs out, the cell starves (it dies at the end of the instruction).
-World.prototype.spend=function(o,x){o.debt+=x;if(o.debt>=1){const n=Math.min(Math.floor(o.debt),o.c);o.debt-=Math.floor(o.debt);o.c-=n;this.F[o.i]+=n}};
+// If the body runs out, the cell starves (it dies at the end of the instruction). An unpaid cost stays as debt; it is never forgiven.
+World.prototype.spend=function(o,x){o.debt+=x;if(o.debt>=1){const n=Math.min(Math.floor(o.debt),o.c);o.debt-=n;o.c-=n;this.F[o.i]+=n}};
 // photo: one free carbon in the cell + one light unit -> one body carbon. Fails if the cell is an animal, has no light left,
 // has no free carbon, or is full. Each shell point blocks SHBLK of the light (the light unit is spent, the step fails).
 World.prototype.photo=function(o){const i=o.i;if(o.diet===2||o.lit<=0||this.F[i]<=0||o.c>=P.CMAX)return false;
@@ -148,13 +148,15 @@ World.prototype.photo=function(o){const i=o.i;if(o.diet===2||o.lit<=0||this.F[i]
 // Lock and key: chance a bite works = 1 - (differing bits of eater key and target signature) / 8.
 const pop8=x=>{let n=0;while(x){n+=x&1;x>>=1}return n};
 World.prototype.match=function(o,q){return 1-pop8((o.key^q.sig)&255)/8};
-// bite: living organisms only. Costs EBITE per try. Plants (cells that ever photosynthesized) can't bite. Misses on lock and
+// bite: living organisms only, never a cell bonded to the biter. Costs EBITE per try. Plants (cells that ever photosynthesized) can't bite. Misses on lock and
 // key. The target is marked hurt, and each of its thorns costs the biter THIT. A shell point absorbs the bite. Otherwise the
 // eater takes up to BITE carbon, sized to what it can hold; it keeps EFF of it and the rest drops to free carbon. A full eater
 // kills instead (costs EKILL), freeing the cell for its waiting child. A bite that takes carbon or kills makes the cell an animal.
 World.prototype.bite=function(o){this.spend(o,P.EBITE);if(o.diet===1||!P.PRED)return 0;const j=this.facedIndex(o);if(j<0)return 0;
-  const q=this.grid[j];if(!q||q===o)return 0;if(Math.random()>=this.match(o,q))return 0;
-  q.hurtU=this.update;if(q.thorn)this.spend(o,P.THIT*q.thorn);
+  const q=this.grid[j];if(!q||q===o)return 0;
+  // A cell can't bite a cell it is bonded to: a body does not eat itself.
+  if(o.bonds>>o.face&1)return 0;if(Math.random()>=this.match(o,q))return 0;
+  q.hurtU=this.update;if(q.thorn){this.spend(o,P.THIT*q.thorn);if(o.c<=0)return 0}
   if(q.arm>0){q.arm--;return 0}
   if(o.c>=P.CMAX){this.spend(o,P.EKILL);o.diet=2;this.die(q,'killed');this.place2(o);return 0}
   const t=Math.max(0,Math.min(P.BITE,q.c,Math.ceil((P.CMAX-o.c)/P.EFF)));if(!t)return 0;
