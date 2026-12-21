@@ -24,8 +24,8 @@ const P={
   NUTR:8,C_0:8,CMAX:12,CDIV:6,BITE:4,EFF:0.75,LIGHT:3,SHADE:3,DIFF:20,
   EINST:0.02,UPK:0.1,EBITE:0.5,EKILL:3,ESHELL:2,ETHORN:2,THIT:2,EFAR:1,UPKQ:0.1,UPKB:0,
   AMAX:30,TMAX:30,SHBLK:0.2,PBIT:0.003,HURTWIN:5,FAR:3,PRED:1,PREDAT:300,LIFE:400,
-  // SHARE: body carbon shared along each bond per update (0 = off, the default). UPKB: carbon per bond per update.
-  COPYN:1000,SHARE:0,MESH:1,CHECK:0};
+  // SHARE: share of the carbon difference that flows along each bond per update. UPKB: carbon per bond per update.
+  COPYN:1000,SHARE:0.25,MESH:1,CHECK:0};
 const rnd=n=>Math.floor(Math.random()*n);
 const pc8=x=>{let n=0;while(x){n+=x&1;x>>=1}return n};
 function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
