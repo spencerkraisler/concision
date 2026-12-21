@@ -96,3 +96,45 @@ Encourage multicellularity, specialization of cells within a body, and longer ge
 3. Carnivores eat their own kind a lot. Of real bites, 16 to 18% hit an exact clone (siblings, children or parents), and 13 to 15% hit another animal. One cause: every organism starts with signature 0 and key 0, so a lineage's key fits its own signature. The fix belongs with idea 1 in the DNA entry (lock and key as nop labels in the genome).
 4. `kin` exists (genome similarity of the faced organism, 0 to 100) and could let a carnivore spare relatives, but it ran only 0.2% of the time. The hand-written predator doesn't use it.
 5. In body dishes, about 30% of `bite` calls come from plant cells whose genomes carry a stray `bite`. Each such call is blocked but still costs 0.5. That is a real tax on body genomes that hold both letters.
+
+---
+
+## 2026-12-20: Bodies, carnivore die-offs, and ways to grow bodies
+
+**Method.** Body bug probe (bond symmetry, re-merging, wasted `stick`, death causes). A/B tests on 100x100 dishes, 1,200 updates, 2 runs per setting (noisy). Switches live in the engine as `PSIG`, `KILLB`, `BSHADE`, `BLOCKFREE`, `PKIN`.
+
+**Why carnivores died out.** Mostly cannibalism. In a plain-plant dish: 26,302 animal deaths by being eaten by another animal, 11,739 by starving, 42 by age. Every organism starts with signature 0 and key 0, so a lineage's key fits its own signature.
+
+**Why bodies broke up.** By update 1,000 in a body-plant dish, 47 bodies had split into 129 pieces, mostly because a full carnivore killed a body cell outright. Pieces re-joined 217 times when a clone was born into the gap (same body id).
+
+**Body bugs.**
+- Diagonal bonds: a body joined only at a corner was drawn as separate boxes (Spencer's screenshot). Fixed: bodies are now 4-connected. A stuck child is born only up, down, left or right, and mesh bonds are orthogonal only.
+- `far` plus `stick` wasted the `stick` (109 of 4,816 stuck births): the child landed 2 cells away and couldn't bond. Fixed: `far` is ignored for a stuck child.
+- Otherwise clean. Bonds are always two-sided, and sharing conserves carbon.
+
+**A/B results (animals at end, lowest animals after update 400, share of cells in bodies, average body size).**
+
+| Setting | Plant start | Body start |
+| --- | --- | --- |
+| Old defaults | 541–1,180 animals, low 48–126; 1 of 4 dishes died out completely | 10–306 animals; 71–74% in bodies; avg 9–14 |
+| Predator signature ≠ key (no kin sense) | one dish died out: carnivores ate every plant, then starved | — |
+| Kin-aware predator (`if-other bite`) | 1,080–1,201, low 629–776 | — |
+| New defaults (kin predator, no body kills, 4-connected) | 795–1,062, low 516–799; 0 of 4 died | 242–434; 20–40%; avg 4–7 |
+| + bonded cells don't shade each other | — | 12–187; 52–71%; avg 10–16 |
+| + a plant's blocked bite is free | — | 473–489; 28–48%; avg 4–5 |
+| + both | — | 637–676; 25–37%; avg 12–18 |
+
+**Done (commit 4ae018a).**
+1. New instruction `if-other`: run the next instruction only if the faced organism is not kin (k-mer similarity under 0.65). The starter predator is now `if-other bite turn`. Cannibalism was killing carnivores; a kin check fixes it and still comes from the DNA.
+2. A full carnivore can't kill a body cell (KILLB 0). It can still bite it; the body tops it up by sharing.
+3. Bodies are 4-connected.
+4. Bonded cells don't shade each other (BSHADE 0). This was the strongest body-growth lever.
+
+**Other ideas, not built.**
+1. **A changing world.** Light that slowly moves, or seasons. Single cells must find new spots; a body can grow toward light. Gives programs something to compute.
+2. **Alarm signals inside a body.** `send` along a bond already exists. Make `hurt` + `send` cheap and visible so a bitten edge cell can tell its neighbours to shell up.
+3. **Bodies that bud.** A cell with high `fate` runs `unbond` to split off a piece as a new body, so whole bodies reproduce as bodies.
+4. **Germline vs soma.** Let a body's inner cells skip copying (a `rest` primitive that saves carbon) while edge cells reproduce. Division of labor with a real payoff.
+5. **Lock and key in the DNA** (nop labels), so the arms race shows in genomes. With `if-other` in place, this is less urgent.
+6. **Free blocked bites** (BLOCKFREE 1): mixed results; revisit with more runs.
+7. **Mouth cells.** A body with leaf cells and an inner animal cell could evolve if bites by a body cell fed the whole body via sharing (they already do). Seed a hand-written "leaf + mouth" body to see if it holds.
