@@ -16,8 +16,8 @@ Carbon is the only thing that is counted. Each cell of the dish holds free carbo
 ## Other features
 
 - Predators arrive at update 300. A bite works by lock and key: each organism has an 8-bit signature and an 8-bit key gene, and a bite succeeds with chance 1 − (differing bits ÷ 8).
-- Defenses: `shell` (absorbs a bite, blocks 20% of light per point), `thorn` (costs a biter 2 energy per bite), `coat` (shell a neighbor), `hurt` (sense a recent bite). Upkeep grows with the square of the points.
-- Bodies: `stick` makes the next child be born bonded to its parent and to every neighbor in the same body, so a body is a mesh. Bonded cells can share carbon (off by default; a Settings toggle). `fate` passes a number from parent to child, so one genome can make different cell types. A hand-written body plant is included.
+- Defenses: `shell` (absorbs a bite, blocks 20% of light per point), `thorn` (costs a biter 2 energy per bite), `coat` (shell a bonded neighbor), `hurt` (sense a recent bite). Upkeep grows with the square of the points.
+- Bodies: `stick` makes the next child be born bonded to its parent and to every neighbor in the same body, so a body is a mesh. Bonded cells always share carbon; separate organisms never share. `fate` passes a number from parent to child, so one genome can make different cell types. A hand-written body plant is included.
 - Save an organism from the Organism tab and start a new dish with it.
 - Complexity meter: each cell records how many genome letters and how many kinds of instruction it used in its last copy cycle.
 

@@ -161,8 +161,9 @@ World.prototype.bite=function(o){this.spend(o,P.EBITE);if(o.diet===1||!P.PRED)re
   let g=Math.floor(t*P.EFF);if(Math.random()<t*P.EFF-g)g++;g=Math.min(g,P.CMAX-o.c);
   q.c-=t;o.c+=g;o.cB+=g;this.F[j]+=t-g;o.diet=2;
   if(q.c<=0){this.unbondAll(q);this.grid[j]=null;q.dead=true;this.deaths.eaten++;this.place2(o)}return t};
-// coat: spend ESHELL of your own carbon to give the faced organism one shell point.
-World.prototype.coat=function(o){const q=this.faced(o);if(!q||q.arm>=P.AMAX||o.c<=P.ESHELL)return false;this.spend(o,P.ESHELL);q.arm++;return true};
+// coat: spend ESHELL of your own carbon to give the faced cell one shell point. Only works on a cell bonded to this one, so
+// giving happens only inside a body; separate organisms never share.
+World.prototype.coat=function(o){const q=this.faced(o);if(!q||!(o.bonds>>o.face&1)||q.arm>=P.AMAX||o.c<=P.ESHELL)return false;this.spend(o,P.ESHELL);q.arm++;return true};
 World.prototype.shell=function(o){if(o.arm>=P.AMAX||o.c<=P.ESHELL)return false;this.spend(o,P.ESHELL);o.arm++;return true};
 // Bonds. o.bonds is an 8-bit mask over DIRS; a bond is always recorded on both cells (bit d here, bit d+4 there).
 // Body id: a stable name for a body, for display. A cell adopts its partner's id when it bonds; a fresh pair takes the first cell's uid.
@@ -182,7 +183,7 @@ World.prototype.bodies=function(){const G=this.grid,N=this.N,lab=new Float64Arra
   for(let i=0;i<N;i++){const o=G[i];if(!o||!o.bonds||seen[i])continue;st.length=0;st.push(i);seen[i]=1;const mem=[];let mn=Infinity;
     while(st.length){const a=st.pop();mem.push(a);const oa=G[a];if(oa.uid<mn)mn=oa.uid;for(let d=0;d<8;d++)if(oa.bonds>>d&1){const k=this.cell(a,d);if(k>=0&&G[k]&&!seen[k]){seen[k]=1;st.push(k)}}}
     if(mem.length>1){nb++;cells+=mem.length;sizes.push(mem.length);if(mem.length>big)big=mem.length;for(const a of mem)lab[a]=mn}}
-  return {lab,nb,cells,big,med:median(sizes)}};
+  return {lab,nb,cells,big,avg:mean(sizes)}};
 World.prototype.look=function(o){const j=this.facedIndex(o);if(j<0)return 3;if(this.grid[j])return 1;return 0};
 World.prototype.kin=function(o){const j=this.facedIndex(o),q=j<0?null:this.grid[j];if(!q)return -1;return Math.round(100*jac(o.kmers(),q.kmers()))};
 
@@ -247,15 +248,15 @@ World.prototype.seed=function(g,i){let c=0;const C0=Math.min(P.C_0,P.CMAX),take=
   for(let d=0;d<8&&c<C0;d++){const k=this.cell(i,d);if(k>=0)take(k)}this.place(new Org(g),i,c,rnd(360));this.T0=this.totals()};
 
 World.prototype.totals=function(){let free=0,live=0;for(let i=0;i<this.N;i++){free+=this.F[i];const o=this.grid[i];if(o)live+=o.c}return {free,live,C:free+live}};
-const median=a=>{const n=a.length;if(!n)return 0;const b=Float64Array.from(a).sort();return n%2?b[n>>1]:(b[n/2-1]+b[n/2])/2};
+const mean=a=>{const n=a.length;if(!n)return 0;let t=0;for(const x of a)t+=x;return t/n};
 // Diet: each cell commits on its first photo (plant) or first bite that lands (animal). New cells are undecided.
-// Complexity: medians and maximum over cells that have finished at least one copy cycle.
+// Complexity: averages and maximum over cells that have finished at least one copy cycle.
 World.prototype.stats=function(){let n=0,pl=0,an=0,un=0,sh=0,th=0,kmax=0;const L=[],M=[],K=[],U=[];
   for(let i=0;i<this.N;i++){const o=this.grid[i];if(!o)continue;n++;if(o.arm>0)sh++;if(o.thorn>0)th++;L.push(o.g.length);M.push(o.mu);
     if(o.cxK){K.push(o.cxK);U.push(o.cxU);if(o.cxK>kmax)kmax=o.cxK}
     if(o.diet===1)pl++;else if(o.diet===2)an++;else un++}
-  const t=this.totals(),bd=this._bd=this.bodies();return {update:this.update,bodies:bd.nb,inBodies:bd.cells,bigBody:bd.big,medBody:bd.med,n,shelled:sh,thorny:th,plants:pl,animals:an,undecided:un,
-    mlen:median(L),mmu:median(M),cxK:median(K),cxKmax:kmax,cxU:median(U),...t,births:this.births,aborts:this.aborts,deaths:{...this.deaths}}};
+  const t=this.totals(),bd=this._bd=this.bodies();return {update:this.update,bodies:bd.nb,inBodies:bd.cells,bigBody:bd.big,avgBody:bd.avg,n,shelled:sh,thorny:th,plants:pl,animals:an,undecided:un,
+    avgLen:mean(L),avgMu:mean(M),cxK:mean(K),cxKmax:kmax,cxU:mean(U),...t,births:this.births,aborts:this.aborts,deaths:{...this.deaths}}};
 
 return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_BODY};
 })();
