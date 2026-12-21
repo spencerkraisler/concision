@@ -57,7 +57,7 @@ var NATURE=(function(){
 // ALL lists every instruction the CPU knows, in the order of its switch cases. NAMES is the set in use; OPMAP maps an
 // opcode (index into NAMES) to its case number. Removed instructions keep no letter.
 const ALL=("nop-A nop-B nop-C if-n-equ if-less if-label mov-head jmp-head get-head set-flow shift-r shift-l inc dec push pop swap-stk swap add sub nand "+
-  "h-copy h-alloc h-divide h-search rotate-r rotate-l photo resp bite move look kin self soil scav shell give hurt send recv coat thorn far jaw leg pump ferm stick unbond nbond fate").split(" ");
+  "h-copy h-alloc h-divide h-search rotate-r rotate-l photo resp bite move look kin self soil scav shell give hurt send recv coat thorn far jaw leg pump ferm stick unbond nbond fate if-other").split(" ");
 const REMOVED=new Set(["move","scav","give","jaw","leg","resp","pump","ferm"]);
 const NAMES=ALL.filter(n=>!REMOVED.has(n)),OPMAP=NAMES.map(n=>ALL.indexOf(n));
 const LET="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".slice(0,NAMES.length),NI=LET.length;
@@ -71,7 +71,14 @@ const P={
   EINST:0.02,UPK:0.1,EBITE:0.5,EKILL:3,ESHELL:2,ETHORN:2,THIT:2,EFAR:1,UPKQ:0.1,UPKB:0,
   AMAX:30,TMAX:30,SHBLK:0.2,PBIT:0.003,HURTWIN:5,FAR:3,PRED:1,PREDAT:300,LIFE:400,
   // SHARE: share of the carbon difference that flows along each bond per update. UPKB: carbon per bond per update.
-  COPYN:1000,SHARE:0.25,MESH:1,CHECK:0};
+  COPYN:1000,SHARE:0.25,MESH:1,CHECK:0,
+  // Experiment switches (defaults keep the current rules). PSIG: signature of dropped predators. KILLB: 0 = a full eater can't
+  // kill a bonded cell. BSHADE: 0 = bonded neighbours don't shade. BLOCKFREE: 1 = a plant's blocked bite costs nothing.
+  PSIG:0,KILLB:0,BSHADE:0,BLOCKFREE:0,
+  // KIN: genome similarity (k-mer Jaccard) at or above which if-other treats a neighbour as kin.
+  KIN:0.65,
+  // PKIN: 1 = the auto-dropped predators use the kin-aware starter (if-other bite: bite only non-kin).
+  PKIN:1};
 const rnd=n=>Math.floor(Math.random()*n);
 const pc8=x=>{let n=0;while(x){n+=x&1;x>>=1}return n};
 function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
@@ -82,6 +89,8 @@ function jac(a,b){let n=0;const [x,y]=a.size<b.size?[a,b]:[b,a];for(const k of x
 // spreads by having children into the cells its kills free up.
 const ANC_PLANT="wycagcy"+A("photo")+"vfcaxgab";
 const ANC_PRED="wycagcy"+A("look")+"d"+A("bite")+"z"+"vfcaxgab";
+// Kin-aware predator: if-other, bite (bite only a neighbour that is not kin), turn.
+const ANC_PREDK="wycagcy"+A("if-other")+A("bite")+"z"+"vfcaxgab";
 // Body plant (multicellular). Setup: fate -> BX, BX+1; CX 2 -> 4. If BX < CX (depth 0-2): stick, so the child joins the
 // body with fate = depth + 1. Swap, BX-1; if 3 < depth + 1 (depth 3, the rim): grow a thorn. Depth-3 cells do not stick,
 // so their children are born free and found new bodies. Loop: photo; if hurt, shell; copy; divide.
@@ -165,6 +174,8 @@ Org.prototype.step=function(ev){const h=this.h,R=this.R,W=this.world;let adv=tru
   // stick: the next child is born bonded, and starts with fate = this cell's BX right now (asymmetric division).
   case 48:{this.stick=true;this.stickV=R[1];break}
   case 51:{const r=this.modReg(1);R[r]=this.fate;break}
+  // if-other: run the next instruction only if the faced cell holds an organism that is not kin (genome similarity under KIN).
+  case 52:{const q=W?W.faced(this):null;const ok=!!q&&jac(this.kmers(),q.kmers())<P.KIN;if(!ok)h[0]=(h[0]+1)%this.len;if(ev)ev.cond=ok;break}
   case 49:{if(W)W.unbond(this);break}
   case 50:{const r=this.modReg(1);let b=this.bonds,n=0;while(b){n+=b&1;b>>=1}R[r]=n;break}
   }
@@ -198,13 +209,13 @@ World.prototype.match=function(o,q){return 1-pop8((o.key^q.sig)&255)/8};
 // key. The target is marked hurt, and each of its thorns costs the biter THIT. A shell point absorbs the bite. Otherwise the
 // eater takes up to BITE carbon, sized to what it can hold; it keeps EFF of it and the rest drops to free carbon. A full eater
 // kills instead (costs EKILL), freeing the cell for its waiting child. A bite that takes carbon or kills makes the cell an animal.
-World.prototype.bite=function(o){this.spend(o,P.EBITE);if(o.diet===1||!P.PRED)return 0;const j=this.facedIndex(o);if(j<0)return 0;
+World.prototype.bite=function(o){if(o.diet===1&&P.BLOCKFREE)return 0;this.spend(o,P.EBITE);if(o.diet===1||!P.PRED)return 0;const j=this.facedIndex(o);if(j<0)return 0;
   const q=this.grid[j];if(!q||q===o)return 0;
   // A cell can't bite a cell it is bonded to: a body does not eat itself.
   if(o.bonds>>o.face&1)return 0;if(Math.random()>=this.match(o,q))return 0;
   q.hurtU=this.update;if(q.thorn){this.spend(o,P.THIT*q.thorn);if(o.c<=0)return 0}
   if(q.arm>0){q.arm--;return 0}
-  if(o.c>=P.CMAX){this.spend(o,P.EKILL);o.diet=2;this.die(q,'killed');this.place2(o);return 0}
+  if(o.c>=P.CMAX){if(q.bonds&&!P.KILLB)return 0;this.spend(o,P.EKILL);o.diet=2;this.die(q,'killed');this.place2(o);return 0}
   const t=Math.max(0,Math.min(P.BITE,q.c,Math.ceil((P.CMAX-o.c)/P.EFF)));if(!t)return 0;
   let g=Math.floor(t*P.EFF);if(Math.random()<t*P.EFF-g)g++;g=Math.min(g,P.CMAX-o.c);
   q.c-=t;o.c+=g;o.cB+=g;this.F[j]+=t-g;o.diet=2;
@@ -244,9 +255,11 @@ World.prototype.die=function(o,why){if(o.dead)return;this.unbondAll(o);o.dead=tr
 // The baby takes half the parent's body carbon. It starts with no diet: it commits on its own first photo or bite.
 World.prototype.birth=function(o,g){if(o.pend)this.aborts++;o.pend=g;return this.place2(o)};
 World.prototype.place2=function(o){if(!o.pend||o.dead||o.c<P.CDIV)return null;const i=o.i;let j=-1;
-  if(o.far){const dx=DIRS[o.face][0],dy=DIRS[o.face][1];for(let k=P.FAR;k>=2&&j<0;k--){const t=this.at(i,dx*k,dy*k);if(t>=0&&!this.grid[t])j=t}}
-  const f=this.facedIndex(o);if(j<0&&f>=0&&!this.grid[f])j=f;
-  else if(j<0){let n=0;for(let d=0;d<8;d++){const k=this.cell(i,d);if(k>=0&&!this.grid[k]&&Math.random()*(++n)<1)j=k}}
+  // far is ignored for a stuck child: it must be born next door to bond.
+  if(o.far&&!o.stick){const dx=DIRS[o.face][0],dy=DIRS[o.face][1];for(let k=P.FAR;k>=2&&j<0;k--){const t=this.at(i,dx*k,dy*k);if(t>=0&&!this.grid[t])j=t}}
+  // A stuck child is born only up, down, left or right (bodies are 4-connected); a free child may use any of the 8 neighbours.
+  const st=o.stick?2:1,f=this.facedIndex(o);if(j<0&&f>=0&&!this.grid[f]&&o.face%st===0)j=f;
+  else if(j<0){let n=0;for(let d=0;d<8;d+=st){const k=this.cell(i,d);if(k>=0&&!this.grid[k]&&Math.random()*(++n)<1)j=k}}
   if(j<0)return null;const g=o.pend;o.pend=null;o.far=false;
   const half=Math.floor(o.c/2);o.c-=half;
   const kid=new Org(g);const mut=g!==o.g;
@@ -255,10 +268,10 @@ World.prototype.place2=function(o){if(!o.pend||o.dead||o.c<P.CDIV)return null;co
   // Signature and key are 8-bit genes: copied at birth, each bit flipping with chance PBIT.
   const flip=x=>{for(let b=0;b<8;b++)if(Math.random()<P.PBIT)x^=1<<b;return x};
   kid.face=rnd(8);kid.sig=flip(o.sig);kid.key=flip(o.key);o.kids++;
-  // A stuck child bonds to its parent and to every neighbour already in the same body (same body id), so a body is a
-  // mesh rather than a family tree, and one death does not split it.
+  // A stuck child bonds to its parent and to every up/down/left/right neighbour already in the same body (same body id), so
+  // a body is a mesh rather than a family tree, and one death does not split it. There are no diagonal bonds.
   if(o.stick){o.stick=false;kid.fate=o.stickV;const d=this.dirTo(i,j);if(d>=0){this.link(o,d,kid);
-    if(P.MESH)for(let e=0;e<8;e++){if(kid.bonds>>e&1)continue;const k=this.cell(j,e),q=k<0?null:this.grid[k];if(q&&q.bonds&&q.bid===kid.bid)this.link(kid,e,q)}}}this.births++;return kid};
+    if(P.MESH)for(let e=0;e<8;e+=2){if(kid.bonds>>e&1)continue;const k=this.cell(j,e),q=k<0?null:this.grid[k];if(q&&q.bonds&&q.bid===kid.bid)this.link(kid,e,q)}}}this.births++;return kid};
 
 // Free carbon spreads between each cell and its right and lower neighbours. The flow is (difference)/DIFF, rounded at random
 // so small gradients still even out. Every unit that leaves one cell arrives in the other, so the total is exact.
@@ -270,11 +283,12 @@ World.prototype.diffuse=function(a){const W=this.W,H=this.H,D=P.DIFF;
 
 World.prototype.step=function(){const G=this.grid,u=this.update;
   // Predators arrive on their own at update PREDAT (if predation is on): one per 500 cells, at least 5.
-  if(P.PRED&&P.PREDAT>0&&u===P.PREDAT)this.drop(ANC_PRED,Math.max(5,Math.round(this.N/500)));const order=[];for(let i=0;i<this.N;i++)if(G[i])order.push(G[i]);
+  if(P.PRED&&P.PREDAT>0&&u===P.PREDAT)this.drop(P.PKIN?ANC_PREDK:ANC_PRED,Math.max(5,Math.round(this.N/500)));const order=[];for(let i=0;i<this.N;i++)if(G[i])order.push(G[i]);
   for(let k=order.length-1;k>0;k--){const j=rnd(k+1);const t=order[k];order[k]=order[j];order[j]=t}
   for(const o of order){if(o.dead||o.born===u)continue;
-    // Shading: every SHADE living neighbours take one light unit away, down to 1.
-    let nb=0;if(P.SHADE>0)for(let d=0;d<8;d++){const k=this.cell(o.i,d);if(k>=0&&G[k])nb++}
+    // Shading: every SHADE living neighbours take one light unit away, down to 1. Cells bonded to it don't count (BSHADE 0):
+    // a body arranges its cells so they don't shade each other.
+    let nb=0;if(P.SHADE>0)for(let d=0;d<8;d++){const k=this.cell(o.i,d);if(k>=0&&G[k]&&(P.BSHADE||!(o.bonds>>d&1)))nb++}
     o.lit=P.SHADE>0?Math.max(1,P.LIGHT-Math.floor(nb/P.SHADE)):P.LIGHT;o.life++;
     if(o.life>P.LIFE){this.die(o,'age');continue}
     this.spend(o,P.UPK+P.UPKQ*(o.arm*o.arm+o.thorn*o.thorn)+P.UPKB*pc8(o.bonds));
@@ -290,7 +304,7 @@ World.prototype.step=function(){const G=this.grid,u=this.update;
 World.prototype.drop=function(g,n){let put=0;const bh=rnd(360),bp=rnd(360);for(let tries=0;put<n&&tries<n*50;tries++){const i=rnd(this.N);
   const q=this.grid[i];let c=0;if(q){this.unbondAll(q);c=q.c;q.c=0;q.dead=true;this.grid[i]=null}
   const add=Math.max(0,Math.min(Math.min(P.C_0,P.CMAX)-c,this.F[i]));this.F[i]-=add;c+=add;
-  if(c<1){this.F[i]+=c;continue}this.place(new Org(g),i,c,bh,bp);put++}return put};
+  if(c<1){this.F[i]+=c;continue}const o=this.place(new Org(g),i,c,bh,bp);if(g===ANC_PRED||g===ANC_PREDK)o.sig=P.PSIG;put++}return put};
 // The first organism: placed at cell i with up to C_0 carbon taken from free carbon (its own cell first, then neighbours).
 World.prototype.seed=function(g,i){let c=0;const C0=Math.min(P.C_0,P.CMAX),take=k=>{const a=Math.min(C0-c,this.F[k]);this.F[k]-=a;c+=a};take(i);
   for(let d=0;d<8&&c<C0;d++){const k=this.cell(i,d);if(k>=0)take(k)}this.place(new Org(g),i,c,rnd(360));this.T0=this.totals()};
@@ -306,7 +320,7 @@ World.prototype.stats=function(){let n=0,pl=0,an=0,un=0,sh=0,th=0,kmax=0;const L
   const t=this.totals(),bd=this._bd=this.bodies();return {update:this.update,bodies:bd.nb,inBodies:bd.cells,bigBody:bd.big,avgBody:bd.avg,n,shelled:sh,thorny:th,plants:pl,animals:an,undecided:un,
     avgLen:mean(L),avgMu:mean(M),cxK:mean(K),cxKmax:kmax,cxU:mean(U),...t,births:this.births,aborts:this.aborts,deaths:{...this.deaths}}};
 
-return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_BODY};
+return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_PREDK,ANC_BODY};
 })();
 
 
@@ -366,18 +380,20 @@ return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_BO
 <h2>Carbon</h2>
 <p>Carbon is the only thing that is counted. Each cell of the dish holds some free carbon, and each organism holds body carbon. The total never changes.</p>
 <table><tr><td><b>photo</b></td><td>One free carbon in the cell + one unit of light → one body carbon. Fails if the cell has no free carbon left, no light left, or is full (12).</td></tr>
-<tr><td><b>bite</b></td><td>Takes up to 4 body carbon from the faced organism. The eater keeps 75%; the rest drops to free carbon. A full eater kills instead (costs 3), and its waiting child can be born into the freed cell.</td></tr>
+<tr><td><b>bite</b></td><td>Takes up to 4 body carbon from the faced organism. The eater keeps 75%; the rest drops to free carbon. A full eater kills a single cell instead (costs 3), and its waiting child can be born into the freed cell. It can't kill a cell that is part of a body, and no cell can bite a cell it is bonded to.</td></tr>
 <tr><td><b>costs</b></td><td>Every instruction, every update and every action burns a little body carbon. The burned carbon goes back to free carbon in the cell. Burning carbon is how an organism pays for living. There is no separate energy.</td></tr>
 <tr><td><b>death</b></td><td>All body carbon goes back to free carbon in the cell.</td></tr></table>
 <p><b>Free carbon spreads slowly.</b> Each update, one twentieth of the difference between two neighboring cells flows across. A dense plant mat uses up the free carbon under it, and grows only as fast as death, burning and spreading bring carbon back. The dish starts with 8 free carbon per cell.</p>
 <h2>Plants and animals</h2>
 <p>A new cell has no diet. Its first <span class="mono">photo</span> that works makes it a plant for life; its first <span class="mono">bite</span> that lands makes it an animal for life. A plant can't bite, and an animal can't photosynthesize. So no cell is an omnivore. A genome can still hold both instructions, and a body can hold both kinds of cell: for example, edge cells that photosynthesize and inner cells that bite. Bonds share carbon between them.</p>
+<h2>Kin</h2>
+<p><b>if-other</b> and <b>kin</b> compare genomes. Two genomes count as kin when at least 65% of their 3-letter pieces match. A clone and a one-step mutant are kin; a plant and the starter predator are not.</p>
 <h2>Lock and key</h2>
 <p>Every organism carries two 8-bit genes: a signature (its chemical surface) and a key (what it can digest). A bite works with chance 1 − (differing bits ÷ 8) between the biter's key and the target's signature. Same bits: always. All 8 different: never. Both genes are copied at birth, and each bit flips with a 0.3% chance. Plants escape by drifting to new signatures, and predators chase by drifting their keys. There is no best answer, so the chase never ends.</p>
 <h2>No caps</h2>
 <p>Shells and thorns have no limit. Each point costs more upkeep than the last (0.1 × points² per update), so how far a trait grows depends on how much it pays. Each shell point absorbs one bite and blocks 20% of the cell's light.</p>
 <h2>Bodies</h2>
-<p>A body is one clone. <b>stick</b> makes the next child be born bonded to its parent, so a lineage can grow into one connected body. Bonds only form at birth: two separate organisms can never bond. <b>unbond</b> breaks a bond, so a body can split off a piece that starts a new body. <b>nbond</b> reads how many bonds a cell has, so cells can act on where they are in the body: edge cells have few bonds, inner cells many.</p><p><b>Specialized cells.</b> Every cell in a body has the same DNA, as in real bodies. What differs is which parts of the program a cell runs. When a parent runs <b>stick</b>, the value in its BX register becomes the child's <b>fate</b>, and <b>fate</b> reads it back. So a genome can make different kinds of children, like "fate 1: photosynthesize; fate 2: bite."</p>
+<p>A body is one clone. <b>stick</b> makes the next child be born bonded to its parent, next to it (up, down, left or right; bodies have no diagonal bonds), so a lineage can grow into one connected body. Bonds only form at birth: two separate organisms can never bond. <b>unbond</b> breaks a bond, so a body can split off a piece that starts a new body. <b>nbond</b> reads how many bonds a cell has, so cells can act on where they are in the body: edge cells have few bonds, inner cells many.</p><p><b>Specialized cells.</b> Every cell in a body has the same DNA, as in real bodies. What differs is which parts of the program a cell runs. When a parent runs <b>stick</b>, the value in its BX register becomes the child's <b>fate</b>, and <b>fate</b> reads it back. So a genome can make different kinds of children, like "fate 1: photosynthesize; fate 2: bite."</p>
 <p>A stuck child bonds to its parent and to every neighbor already in the same body, so a body is a mesh: one death does not split it. Bonds cost nothing to keep. A bond breaks when either cell dies.</p><p><b>Bodies share; strangers don't.</b> Each update, body carbon flows along every bond from the fuller cell to the emptier one (a quarter of the difference). So a leaf cell can feed the rest of its body, and a bitten cell gets topped up by its neighbors. Separate organisms never share: <b>coat</b> works only on a bonded cell.</p>
 <h2>What things cost (in carbon)</h2>
 <table><tr><td><b>every instruction</b></td><td>0.02</td></tr>
@@ -388,14 +404,14 @@ return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_BO
 <tr><td><b>senses, messages</b></td><td>nothing extra</td></tr></table>
 <p>Costs smaller than one carbon add up until they reach one, then one body carbon is burned.</p>
 <h2>Death</h2>
-<p>An organism dies when its body carbon runs out, when it reaches its lifespan (400 updates), or when it's bitten down to zero. Crowding blocks light: every 3 living neighbors take away one photosynthesis step per update, down to 1.</p>
+<p>An organism dies when its body carbon runs out, when it reaches its lifespan (400 updates), or when it's bitten down to zero. Crowding blocks light: every 3 living neighbors take away one photosynthesis step per update, down to 1. Cells bonded to it don't count: a body's own cells don't shade each other, the way leaves on one plant are spread to catch light.</p>
 <h2>Birth</h2>
 <p>When an organism finishes copying itself, it holds the finished child until a neighbor cell is empty. It checks at the start of each turn and right after it kills something. The child goes to the cell the parent faces if that one is empty, else a random empty neighbor. It takes half its parent's body carbon, and starts with no diet. A parent needs at least 6 carbon to give birth. If the parent finishes a second copy before placing the first, the first is lost.</p><p>The dish is 100 by 100 (or 200 by 200, in Settings) and its edges are walls. Botched births are always on: an organism can split after copying only half of itself, which usually makes a broken child.</p>
 <h2>Complexity meter</h2>
 <p>Each time a cell divides, it records two numbers about the copy cycle that just ended: how many genome letters it used (ran, or read as a label), and how many different instructions those letters are. Junk DNA that never runs counts for nothing. A newborn shows nothing until it divides once. See the Complexity view and the two complexity graphs.</p>
 <h2>The starters</h2>
 <p>Plant: <span class="mono">wycagcyBvfcaxgab</span>. It runs photo, then copies.</p>
-<p>Predator: <span class="mono">wycagcyDdCzvfcaxgab</span>. It stays put: it looks ahead, bites if something is there, and turns. It spreads by having children into the cells its kills free up, so predators move through the dish as fronts.</p>
+<p>Predator: <span class="mono">wycagcySCzvfcaxgab</span>. It stays put: <b>if-other</b> checks that the cell ahead holds a non-relative, then it bites, then turns. So it doesn't eat its own family. It spreads by having children into the cells its kills free up, so predators move through the dish as fronts. Evolution can keep the kin check, change it, or lose it.</p>
 <h2>The body plant</h2>
 <p class="mono">wycagcRmmcmceOrneMyBIdHvfcaxgab</p>
 <p>A hand-written multicellular plant. Each cell's fate is its depth: how many generations it is from the founder of its body. Cells at depth 0 to 2 run stick, so their children join the body one level deeper. Cells at depth 3 form the rim: they grow a thorn, and they do not stick, so their children are born free and found new bodies next door. Every cell photosynthesizes, and builds a shell only right after it is bitten, paid for with carbon shared from the rest of the body. Pick it under Settings → First organism, or drop 20 into a running dish.</p>
@@ -421,7 +437,7 @@ function runner(NT,send){let w=null,run=false,ep=0,t=0;const P=NT.P;
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],NT=NATURE,P=NT.P;
 const DESC=["nop: does nothing; changes the instruction before it, or is part of a label","nop: modifier, or part of a label","nop: modifier, or part of a label","if BX ≠ CX, run next; else skip it","if BX < CX, run next; else skip it","if the last copied letters match the label's complement, run next; else skip","move the instruction pointer (or modified head) to the flow head","move a head forward by CX","copy a head's position into CX","set the flow head to the position in CX","shift BX right (halve)","shift BX left (double)","BX + 1","BX − 1","push BX onto the stack","pop the stack into BX","switch stacks","swap BX and CX","BX = BX + CX","BX = BX − CX","BX = NAND(BX, CX)","copy the rest of the genome from read head to write head in one step (mutations happen here, letter by letter)","allocate space for the child","split off the child if enough was copied and a neighbor cell is free","find the label's complement ahead; put the flow head after it","turn to face the next neighbor clockwise","turn to face the next neighbor counter-clockwise",
- "photosynthesize once: 1 free carbon in the cell + light → 1 body carbon; the first one that works makes this cell a plant for life","(removed)","take up to 4 carbon from the faced organism (keep 75%); if already full, kill it instead; the first bite that lands makes this cell an animal for life","step into the faced cell if it's empty","BX = what the faced cell holds: 0 empty, 1 organism, 3 wall","BX = genome similarity (0–100) to the faced organism, or −1","BX = own body carbon, CX = diet (0 not yet, 1 plant, 2 animal)","BX = free carbon in this cell, CX = free carbon in the faced cell (−1 for a wall)","take up to 4 carbon from the faced corpse","spend 2 carbon on one shell point; each point absorbs one bite and blocks 20% of light","give 2 energy to the faced organism","BX = 1 if it was bitten in the last 5 updates, else 0","put BX into the faced organism's inbox","BX = the oldest number in its inbox (0 if empty)","spend 2 of its own carbon to give the faced cell one shell point; works only on a cell bonded to this one","spend 2 carbon on one thorn; each thorn costs a biter 2 carbon per bite","the next child lands 2 to 3 cells ahead instead of next door","spend energy on one jaw point; each adds one unit of bite power (breaks one more shell point)","spend energy on one leg point; each lets move go one more cell","(removed)","(removed)","the next child is born bonded to its parent","break the bond with the faced cell","BX = how many bonds this cell has","BX = this cell's fate: the number its parent passed it when it was born stuck (0 otherwise)"];
+ "photosynthesize once: 1 free carbon in the cell + light → 1 body carbon; the first one that works makes this cell a plant for life","(removed)","take up to 4 carbon from the faced organism (keep 75%); if already full, kill it instead; the first bite that lands makes this cell an animal for life","step into the faced cell if it's empty","BX = what the faced cell holds: 0 empty, 1 organism, 3 wall","BX = genome similarity (0–100) to the faced organism, or −1","BX = own body carbon, CX = diet (0 not yet, 1 plant, 2 animal)","BX = free carbon in this cell, CX = free carbon in the faced cell (−1 for a wall)","take up to 4 carbon from the faced corpse","spend 2 carbon on one shell point; each point absorbs one bite and blocks 20% of light","give 2 energy to the faced organism","BX = 1 if it was bitten in the last 5 updates, else 0","put BX into the faced organism's inbox","BX = the oldest number in its inbox (0 if empty)","spend 2 of its own carbon to give the faced cell one shell point; works only on a cell bonded to this one","spend 2 carbon on one thorn; each thorn costs a biter 2 carbon per bite","the next child lands 2 to 3 cells ahead instead of next door","spend energy on one jaw point; each adds one unit of bite power (breaks one more shell point)","spend energy on one leg point; each lets move go one more cell","(removed)","(removed)","the next child is born bonded to its parent","break the bond with the faced cell","BX = how many bonds this cell has","BX = this cell's fate: the number its parent passed it when it was born stuck (0 otherwise)","run the next instruction only if the faced cell holds an organism that is not kin (genome under 65% similar); else skip it"];
 // DESC is in the order of NT.ALL (every instruction the CPU knows); DS(c) looks up the description for opcode c.
 const DS=c=>DESC[NT.ALL.indexOf(NT.NAMES[c])];
 const ROLE=c=>c>=NT.OP.photo?4:c<3?0:'vwxyfg'.includes(NT.LET[c])?1:'dehij'.includes(NT.LET[c])?3:2;

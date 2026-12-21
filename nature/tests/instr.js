@@ -47,12 +47,19 @@ const prey=(w,c,g)=>w.place(new N.Org(g||'zzzzzzzz'),13,c,0,0);
 {const {w,o}=one('unbond',(w,o)=>{const q=prey(w,3);w.link(o,0,q)});if(o.bonds||w.grid[13].bonds)bad('unbond')}
 {const {w,o}=one('nbond',(w,o)=>{const q=prey(w,3);w.link(o,0,q);const r=w.place(new N.Org('zzzzzzzz'),7,3,0,0);w.link(o,6,r)});if(o.R[1]!==2)bad('nbond '+o.R[1])}
 {const {w,o}=one('stick');if(!o.stick)bad('stick flag');o.pend='wycagcyBvfcaxgab';o.c=10;o.face=0;w.place2(o);const k=w.grid[13];if(!k||!(o.bonds&1)||!(k.bonds&(1<<4))||o.stick||k.c!==5||o.c!==5)bad('stick births bonded')}
+{const {w,o}=one('stick',(w,o)=>{o.far=true});o.pend='wycagcyBvfcaxgab';o.c=10;o.face=0;w.place2(o);const k=w.grid[13];if(!k||!(o.bonds&1))bad('far does not waste stick')}
 {const {w,o}=one('stick',(w,o)=>{o.R[1]=7});o.pend='wycagcyBvfcaxgab';o.c=10;o.face=0;w.place2(o);const k=w.grid[13];if(!k||k.fate!==7)bad('stick passes fate')}
 {const {w,o}=one('fate',(w,o)=>{o.fate=5});if(o.R[1]!==5)bad('fate')}
+// if-other: runs the next instruction only for a non-kin organism in front
+{const run=(setup)=>{const w=new N.World(5,5);for(let i=0;i<w.N;i++){w.grid[i]=null;w.F[i]=5}const o=w.place(new N.Org(L[O['if-other']]+L[O.inc]+'zzzzzzzz'),12,5,0,0);o.face=0;setup(w,o);o.R[1]=0;o.step(null);o.step(null);return o.R[1]};
+ if(run(()=>{})!==0)bad('if-other with nothing in front should skip');
+ if(run((w,o)=>{w.place(new N.Org(o.g),13,3,0,0)})!==0)bad('if-other should skip a clone');
+ if(run((w)=>{w.place(new N.Org(N.ANC_PLANT),13,3,0,0)})!==1)bad('if-other should run for a stranger')}
 // spend: costs pile up as debt and burn whole carbon units into the cell's free carbon.
 {const w=new N.World(5,5);for(let i=0;i<w.N;i++){w.grid[i]=null;w.F[i]=0}const o=w.place(new N.Org('zzzzzzzz'),12,3,0,0);w.spend(o,0.6);if(o.c!==3||!near(o.debt,0.6))bad('spend below one');w.spend(o,0.6);if(o.c!==2||w.F[12]!==1||!near(o.debt,0.2))bad('spend crosses one');w.spend(o,10);if(o.c!==0||w.F[12]!==3||!near(o.debt,8.2))bad('spend cannot go negative, unpaid debt stays '+o.debt)}
 // shading
 {const w=new N.World(5,5);for(let i=0;i<w.N;i++)w.grid[i]=null;const o=w.place(new N.Org('zzzzzzzzz'),12,5,0,0);for(let d=0;d<8;d++)w.place(new N.Org('zzzzzzzz'),w.cell(12,d),3,0,0);w.T0=w.totals();o.born=-1;w.step();if(o.lit!==Math.max(1,P.LIGHT-Math.floor(8/P.SHADE)))bad('shading lit '+o.lit)}
+{const w=new N.World(5,5);for(let i=0;i<w.N;i++)w.grid[i]=null;const o=w.place(new N.Org('zzzzzzzzz'),12,5,0,0);for(let d=0;d<8;d++){const q=w.place(new N.Org('zzzzzzzz'),w.cell(12,d),3,0,0);if(d%2===0)w.link(o,d,q)}w.T0=w.totals();o.born=-1;w.step();if(o.lit!==Math.max(1,P.LIGHT-Math.floor(4/P.SHADE)))bad('bonded neighbours do not shade, lit '+o.lit)}
 // sharing: whole carbon units flow from fuller to emptier; death returns carbon and clears bonds
 {const w=new N.World(5,5);for(let i=0;i<w.N;i++){w.grid[i]=null;w.F[i]=0}const a=w.place(new N.Org('zzzzzzzz'),12,12,0,0),b=w.place(new N.Org('zzzzzzzz'),13,4,0,0);w.link(a,0,b);w.share();if(a.c!==10||b.c!==6)bad('share '+a.c+' '+b.c);w.die(b,'age');if(a.bonds||w.F[13]!==6)bad('death returns carbon and clears bond')}
 // diet locks: a plant stays a plant

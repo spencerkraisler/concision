@@ -11,7 +11,7 @@ var NATURE=(function(){
 // ALL lists every instruction the CPU knows, in the order of its switch cases. NAMES is the set in use; OPMAP maps an
 // opcode (index into NAMES) to its case number. Removed instructions keep no letter.
 const ALL=("nop-A nop-B nop-C if-n-equ if-less if-label mov-head jmp-head get-head set-flow shift-r shift-l inc dec push pop swap-stk swap add sub nand "+
-  "h-copy h-alloc h-divide h-search rotate-r rotate-l photo resp bite move look kin self soil scav shell give hurt send recv coat thorn far jaw leg pump ferm stick unbond nbond fate").split(" ");
+  "h-copy h-alloc h-divide h-search rotate-r rotate-l photo resp bite move look kin self soil scav shell give hurt send recv coat thorn far jaw leg pump ferm stick unbond nbond fate if-other").split(" ");
 const REMOVED=new Set(["move","scav","give","jaw","leg","resp","pump","ferm"]);
 const NAMES=ALL.filter(n=>!REMOVED.has(n)),OPMAP=NAMES.map(n=>ALL.indexOf(n));
 const LET="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".slice(0,NAMES.length),NI=LET.length;
@@ -25,7 +25,14 @@ const P={
   EINST:0.02,UPK:0.1,EBITE:0.5,EKILL:3,ESHELL:2,ETHORN:2,THIT:2,EFAR:1,UPKQ:0.1,UPKB:0,
   AMAX:30,TMAX:30,SHBLK:0.2,PBIT:0.003,HURTWIN:5,FAR:3,PRED:1,PREDAT:300,LIFE:400,
   // SHARE: share of the carbon difference that flows along each bond per update. UPKB: carbon per bond per update.
-  COPYN:1000,SHARE:0.25,MESH:1,CHECK:0};
+  COPYN:1000,SHARE:0.25,MESH:1,CHECK:0,
+  // Experiment switches (defaults keep the current rules). PSIG: signature of dropped predators. KILLB: 0 = a full eater can't
+  // kill a bonded cell. BSHADE: 0 = bonded neighbours don't shade. BLOCKFREE: 1 = a plant's blocked bite costs nothing.
+  PSIG:0,KILLB:0,BSHADE:0,BLOCKFREE:0,
+  // KIN: genome similarity (k-mer Jaccard) at or above which if-other treats a neighbour as kin.
+  KIN:0.65,
+  // PKIN: 1 = the auto-dropped predators use the kin-aware starter (if-other bite: bite only non-kin).
+  PKIN:1};
 const rnd=n=>Math.floor(Math.random()*n);
 const pc8=x=>{let n=0;while(x){n+=x&1;x>>=1}return n};
 function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
@@ -36,6 +43,8 @@ function jac(a,b){let n=0;const [x,y]=a.size<b.size?[a,b]:[b,a];for(const k of x
 // spreads by having children into the cells its kills free up.
 const ANC_PLANT="wycagcy"+A("photo")+"vfcaxgab";
 const ANC_PRED="wycagcy"+A("look")+"d"+A("bite")+"z"+"vfcaxgab";
+// Kin-aware predator: if-other, bite (bite only a neighbour that is not kin), turn.
+const ANC_PREDK="wycagcy"+A("if-other")+A("bite")+"z"+"vfcaxgab";
 // Body plant (multicellular). Setup: fate -> BX, BX+1; CX 2 -> 4. If BX < CX (depth 0-2): stick, so the child joins the
 // body with fate = depth + 1. Swap, BX-1; if 3 < depth + 1 (depth 3, the rim): grow a thorn. Depth-3 cells do not stick,
 // so their children are born free and found new bodies. Loop: photo; if hurt, shell; copy; divide.
@@ -119,6 +128,8 @@ Org.prototype.step=function(ev){const h=this.h,R=this.R,W=this.world;let adv=tru
   // stick: the next child is born bonded, and starts with fate = this cell's BX right now (asymmetric division).
   case 48:{this.stick=true;this.stickV=R[1];break}
   case 51:{const r=this.modReg(1);R[r]=this.fate;break}
+  // if-other: run the next instruction only if the faced cell holds an organism that is not kin (genome similarity under KIN).
+  case 52:{const q=W?W.faced(this):null;const ok=!!q&&jac(this.kmers(),q.kmers())<P.KIN;if(!ok)h[0]=(h[0]+1)%this.len;if(ev)ev.cond=ok;break}
   case 49:{if(W)W.unbond(this);break}
   case 50:{const r=this.modReg(1);let b=this.bonds,n=0;while(b){n+=b&1;b>>=1}R[r]=n;break}
   }
@@ -152,13 +163,13 @@ World.prototype.match=function(o,q){return 1-pop8((o.key^q.sig)&255)/8};
 // key. The target is marked hurt, and each of its thorns costs the biter THIT. A shell point absorbs the bite. Otherwise the
 // eater takes up to BITE carbon, sized to what it can hold; it keeps EFF of it and the rest drops to free carbon. A full eater
 // kills instead (costs EKILL), freeing the cell for its waiting child. A bite that takes carbon or kills makes the cell an animal.
-World.prototype.bite=function(o){this.spend(o,P.EBITE);if(o.diet===1||!P.PRED)return 0;const j=this.facedIndex(o);if(j<0)return 0;
+World.prototype.bite=function(o){if(o.diet===1&&P.BLOCKFREE)return 0;this.spend(o,P.EBITE);if(o.diet===1||!P.PRED)return 0;const j=this.facedIndex(o);if(j<0)return 0;
   const q=this.grid[j];if(!q||q===o)return 0;
   // A cell can't bite a cell it is bonded to: a body does not eat itself.
   if(o.bonds>>o.face&1)return 0;if(Math.random()>=this.match(o,q))return 0;
   q.hurtU=this.update;if(q.thorn){this.spend(o,P.THIT*q.thorn);if(o.c<=0)return 0}
   if(q.arm>0){q.arm--;return 0}
-  if(o.c>=P.CMAX){this.spend(o,P.EKILL);o.diet=2;this.die(q,'killed');this.place2(o);return 0}
+  if(o.c>=P.CMAX){if(q.bonds&&!P.KILLB)return 0;this.spend(o,P.EKILL);o.diet=2;this.die(q,'killed');this.place2(o);return 0}
   const t=Math.max(0,Math.min(P.BITE,q.c,Math.ceil((P.CMAX-o.c)/P.EFF)));if(!t)return 0;
   let g=Math.floor(t*P.EFF);if(Math.random()<t*P.EFF-g)g++;g=Math.min(g,P.CMAX-o.c);
   q.c-=t;o.c+=g;o.cB+=g;this.F[j]+=t-g;o.diet=2;
@@ -198,9 +209,11 @@ World.prototype.die=function(o,why){if(o.dead)return;this.unbondAll(o);o.dead=tr
 // The baby takes half the parent's body carbon. It starts with no diet: it commits on its own first photo or bite.
 World.prototype.birth=function(o,g){if(o.pend)this.aborts++;o.pend=g;return this.place2(o)};
 World.prototype.place2=function(o){if(!o.pend||o.dead||o.c<P.CDIV)return null;const i=o.i;let j=-1;
-  if(o.far){const dx=DIRS[o.face][0],dy=DIRS[o.face][1];for(let k=P.FAR;k>=2&&j<0;k--){const t=this.at(i,dx*k,dy*k);if(t>=0&&!this.grid[t])j=t}}
-  const f=this.facedIndex(o);if(j<0&&f>=0&&!this.grid[f])j=f;
-  else if(j<0){let n=0;for(let d=0;d<8;d++){const k=this.cell(i,d);if(k>=0&&!this.grid[k]&&Math.random()*(++n)<1)j=k}}
+  // far is ignored for a stuck child: it must be born next door to bond.
+  if(o.far&&!o.stick){const dx=DIRS[o.face][0],dy=DIRS[o.face][1];for(let k=P.FAR;k>=2&&j<0;k--){const t=this.at(i,dx*k,dy*k);if(t>=0&&!this.grid[t])j=t}}
+  // A stuck child is born only up, down, left or right (bodies are 4-connected); a free child may use any of the 8 neighbours.
+  const st=o.stick?2:1,f=this.facedIndex(o);if(j<0&&f>=0&&!this.grid[f]&&o.face%st===0)j=f;
+  else if(j<0){let n=0;for(let d=0;d<8;d+=st){const k=this.cell(i,d);if(k>=0&&!this.grid[k]&&Math.random()*(++n)<1)j=k}}
   if(j<0)return null;const g=o.pend;o.pend=null;o.far=false;
   const half=Math.floor(o.c/2);o.c-=half;
   const kid=new Org(g);const mut=g!==o.g;
@@ -209,10 +222,10 @@ World.prototype.place2=function(o){if(!o.pend||o.dead||o.c<P.CDIV)return null;co
   // Signature and key are 8-bit genes: copied at birth, each bit flipping with chance PBIT.
   const flip=x=>{for(let b=0;b<8;b++)if(Math.random()<P.PBIT)x^=1<<b;return x};
   kid.face=rnd(8);kid.sig=flip(o.sig);kid.key=flip(o.key);o.kids++;
-  // A stuck child bonds to its parent and to every neighbour already in the same body (same body id), so a body is a
-  // mesh rather than a family tree, and one death does not split it.
+  // A stuck child bonds to its parent and to every up/down/left/right neighbour already in the same body (same body id), so
+  // a body is a mesh rather than a family tree, and one death does not split it. There are no diagonal bonds.
   if(o.stick){o.stick=false;kid.fate=o.stickV;const d=this.dirTo(i,j);if(d>=0){this.link(o,d,kid);
-    if(P.MESH)for(let e=0;e<8;e++){if(kid.bonds>>e&1)continue;const k=this.cell(j,e),q=k<0?null:this.grid[k];if(q&&q.bonds&&q.bid===kid.bid)this.link(kid,e,q)}}}this.births++;return kid};
+    if(P.MESH)for(let e=0;e<8;e+=2){if(kid.bonds>>e&1)continue;const k=this.cell(j,e),q=k<0?null:this.grid[k];if(q&&q.bonds&&q.bid===kid.bid)this.link(kid,e,q)}}}this.births++;return kid};
 
 // Free carbon spreads between each cell and its right and lower neighbours. The flow is (difference)/DIFF, rounded at random
 // so small gradients still even out. Every unit that leaves one cell arrives in the other, so the total is exact.
@@ -224,11 +237,12 @@ World.prototype.diffuse=function(a){const W=this.W,H=this.H,D=P.DIFF;
 
 World.prototype.step=function(){const G=this.grid,u=this.update;
   // Predators arrive on their own at update PREDAT (if predation is on): one per 500 cells, at least 5.
-  if(P.PRED&&P.PREDAT>0&&u===P.PREDAT)this.drop(ANC_PRED,Math.max(5,Math.round(this.N/500)));const order=[];for(let i=0;i<this.N;i++)if(G[i])order.push(G[i]);
+  if(P.PRED&&P.PREDAT>0&&u===P.PREDAT)this.drop(P.PKIN?ANC_PREDK:ANC_PRED,Math.max(5,Math.round(this.N/500)));const order=[];for(let i=0;i<this.N;i++)if(G[i])order.push(G[i]);
   for(let k=order.length-1;k>0;k--){const j=rnd(k+1);const t=order[k];order[k]=order[j];order[j]=t}
   for(const o of order){if(o.dead||o.born===u)continue;
-    // Shading: every SHADE living neighbours take one light unit away, down to 1.
-    let nb=0;if(P.SHADE>0)for(let d=0;d<8;d++){const k=this.cell(o.i,d);if(k>=0&&G[k])nb++}
+    // Shading: every SHADE living neighbours take one light unit away, down to 1. Cells bonded to it don't count (BSHADE 0):
+    // a body arranges its cells so they don't shade each other.
+    let nb=0;if(P.SHADE>0)for(let d=0;d<8;d++){const k=this.cell(o.i,d);if(k>=0&&G[k]&&(P.BSHADE||!(o.bonds>>d&1)))nb++}
     o.lit=P.SHADE>0?Math.max(1,P.LIGHT-Math.floor(nb/P.SHADE)):P.LIGHT;o.life++;
     if(o.life>P.LIFE){this.die(o,'age');continue}
     this.spend(o,P.UPK+P.UPKQ*(o.arm*o.arm+o.thorn*o.thorn)+P.UPKB*pc8(o.bonds));
@@ -244,7 +258,7 @@ World.prototype.step=function(){const G=this.grid,u=this.update;
 World.prototype.drop=function(g,n){let put=0;const bh=rnd(360),bp=rnd(360);for(let tries=0;put<n&&tries<n*50;tries++){const i=rnd(this.N);
   const q=this.grid[i];let c=0;if(q){this.unbondAll(q);c=q.c;q.c=0;q.dead=true;this.grid[i]=null}
   const add=Math.max(0,Math.min(Math.min(P.C_0,P.CMAX)-c,this.F[i]));this.F[i]-=add;c+=add;
-  if(c<1){this.F[i]+=c;continue}this.place(new Org(g),i,c,bh,bp);put++}return put};
+  if(c<1){this.F[i]+=c;continue}const o=this.place(new Org(g),i,c,bh,bp);if(g===ANC_PRED||g===ANC_PREDK)o.sig=P.PSIG;put++}return put};
 // The first organism: placed at cell i with up to C_0 carbon taken from free carbon (its own cell first, then neighbours).
 World.prototype.seed=function(g,i){let c=0;const C0=Math.min(P.C_0,P.CMAX),take=k=>{const a=Math.min(C0-c,this.F[k]);this.F[k]-=a;c+=a};take(i);
   for(let d=0;d<8&&c<C0;d++){const k=this.cell(i,d);if(k>=0)take(k)}this.place(new Org(g),i,c,rnd(360));this.T0=this.totals()};
@@ -260,7 +274,7 @@ World.prototype.stats=function(){let n=0,pl=0,an=0,un=0,sh=0,th=0,kmax=0;const L
   const t=this.totals(),bd=this._bd=this.bodies();return {update:this.update,bodies:bd.nb,inBodies:bd.cells,bigBody:bd.big,avgBody:bd.avg,n,shelled:sh,thorny:th,plants:pl,animals:an,undecided:un,
     avgLen:mean(L),avgMu:mean(M),cxK:mean(K),cxKmax:kmax,cxU:mean(U),...t,births:this.births,aborts:this.aborts,deaths:{...this.deaths}}};
 
-return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_BODY};
+return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_PREDK,ANC_BODY};
 })();
 
 if(typeof module!=="undefined")module.exports=NATURE;
