@@ -152,3 +152,13 @@ Encourage multicellularity, specialization of cells within a body, and longer ge
 **Measured.**
 - `rest` evolves on its own under day and night: about 3,000 cells carried it by update 2,400, in both plant and body dishes.
 - Carnivores with everything combined, 3 plant dishes and 3 body dishes, 2,000 updates: no die-offs. Plant dishes held 160 to 670 animals; body dishes rose to 380 to 500.
+
+---
+
+## 2026-12-20 (late): Day/night removed; lock and key removed
+
+- Day and night removed at Spencer's request. `light`, `rest` and `bud` stay (`light` now reads shading).
+- **Why carnivores died out around update 7,000.** Lock and key in the DNA gave plants a free escape. Plain-plant dish: 84% of plants had a signature by update 2,500, the average bite chance fell from 0.99 to 0.48, and carnivores crashed from about 1,040 to 31, then starved out. Charging upkeep for signatures did not fix it reliably: at 0.03 carbon per letter per update carnivores still crashed, and at 0.08 one dish held and another crashed.
+- **Removed lock and key** (Spencer's call). A bite always lands unless shell or thorns stop it. `sig` is a removed slot.
+- **After removal (5,000 updates, safety net off):** no die-outs. Plain-plant dish: carnivores went from about 1,100 down to about 110. Body dish: down to 35, then back up to about 290. So carnivores still slowly decline. A likely cause to check next: predators stay put, their children fill the cells around them, and `if-other` (correctly) stops them biting kin, so a predator can end up walled in by family and starve.
+- The safety net stays: if carnivores die out, a new group arrives within 200 updates.
