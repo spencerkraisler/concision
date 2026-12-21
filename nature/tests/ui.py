@@ -1,4 +1,4 @@
-# Click through every tab, color mode, air map and setting; tap cells; save; release predators; start new dishes in both sizes.
+# Click through every tab, color mode and setting; tap cells; save; release predators; start new dishes in both sizes.
 # Reports page errors and problems. Run from the repository root. Needs Playwright and Chromium.
 import asyncio,os
 from playwright.async_api import async_playwright
@@ -8,13 +8,11 @@ async def main():
         errs=[];pg.on('pageerror',lambda e:errs.append('pageerror: '+str(e)));pg.on('console',lambda m:errs.append(m.type+': '+m.text) if m.type=='error' else None)
         await pg.goto('file://'+os.path.abspath('nature/index.html'));await pg.wait_for_timeout(6000)
         probs=[]
-        for m in ['lin','tr','body','diet','e','df']:
+        for m in ['lin','diet','body','cx','c','df','free']:
             await pg.click('#bView');await pg.click(f'#mode [data-m={m}]');await pg.wait_for_timeout(150)
             if not await pg.evaluate("document.querySelector('#mView').hidden"):probs.append('view menu stays open after picking '+m)
-        for a in ['share','co2','o2','dead']:
-            await pg.click('#bView');await pg.click(f'#airm [data-a={a}]');await pg.wait_for_timeout(150)
         lab=await pg.text_content('#bView')
-        if 'Corpse carbon' not in lab:probs.append('view button label wrong: '+lab)
+        if 'Free carbon' not in lab:probs.append('view button label wrong: '+lab)
         await pg.click('#bStats');await pg.wait_for_timeout(200)
         if await pg.evaluate("document.querySelector('#mStats').hidden"):probs.append('stats menu does not open')
         sp=await pg.text_content('#sPl')

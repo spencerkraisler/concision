@@ -4,23 +4,22 @@ A phone-first evolution sim of a tiny ecosystem.
 
 Each organism is one pixel on a 100 × 100 dish (200 × 200 in Settings). Its genome is a program in a small assembly language, with Avida's heads-based copy loop plus instructions for chemistry, senses and actions. Programs copy themselves, and copies mutate. There are no hard-coded plants or animals: an organism that runs `photo` acts like a plant, and one that runs `bite` and `resp` acts like a predator.
 
-## The chemistry
+## Carbon
 
-Every cell holds CO₂ and O₂. Body carbon counts as pure carbon.
+Carbon is the only thing that is counted. Each cell of the dish holds free carbon, and each organism holds body carbon. The total never changes.
 
-- `photo`: CO₂ + light → 1 body carbon + O₂, plus energy.
-- `resp`: 1 body carbon + O₂ → CO₂, plus energy.
-- `bite`: takes carbon from a living organism. The eater keeps 75%; the rest is breathed off as CO₂.
-- Rot: a corpse slowly turns its carbon into CO₂, using O₂.
-
-So CO₂ + O₂ never changes (oxygen), and CO₂ + body carbon + corpse carbon never changes (carbon). Energy is not conserved: it comes from `photo` and `resp`, and every action costs some.
+- `photo`: 1 free carbon in the cell + light → 1 body carbon. A cell's first `photo` that works makes it a plant for life.
+- `bite`: takes body carbon from a neighbor. The eater keeps 75%; the rest drops back to free carbon. A cell's first `bite` that lands makes it an animal for life. No cell is an omnivore, but a body can hold both kinds of cell.
+- Costs: every instruction, upkeep and action burns body carbon back into free carbon. There is no separate energy.
+- Death returns all body carbon to free carbon. Free carbon spreads slowly between cells.
 
 ## Other features
 
 - Predators arrive at update 300. A bite works by lock and key: each organism has an 8-bit signature and an 8-bit key gene, and a bite succeeds with chance 1 − (differing bits ÷ 8).
 - Defenses: `shell` (absorbs a bite, blocks 20% of light per point), `thorn` (costs a biter 2 energy per bite), `coat` (shell a neighbor), `hurt` (sense a recent bite). Upkeep grows with the square of the points.
-- Bodies: `stick` makes the next child be born bonded to its parent and to every neighbor in the same body, so a body is a mesh. Bonded cells share energy. `fate` passes a number from parent to child, so one genome can make different cell types. A hand-written body plant is included.
+- Bodies: `stick` makes the next child be born bonded to its parent and to every neighbor in the same body, so a body is a mesh. Bonded cells can share carbon (off by default; a Settings toggle). `fate` passes a number from parent to child, so one genome can make different cell types. A hand-written body plant is included.
 - Save an organism from the Organism tab and start a new dish with it.
+- Complexity meter: each cell records how many genome letters and how many kinds of instruction it used in its last copy cycle.
 
 The dish screen has View, Stats and Release dropdowns. The in-app Guide explains every rule and instruction.
 
@@ -31,6 +30,7 @@ The dish screen has View, Stats and Release dropdowns. The in-app Guide explains
 | `index.html` | The built app. Open it in a browser. |
 | `engine.js` | The simulation. Also loads in Node for the tests. |
 | `page.html` | The app with a `/*ENGINE*/` placeholder where the engine goes. |
+| `notes.md` | Log of short investigations: what was measured, what was found, what to do. |
 | `tests/` | `instr.js` (each instruction), `t1.js` (starters copy, predators eat), `conserve.js` and `fuzz.js` (exact conservation and invariants under random settings), `bonds.js` (bond stress test), `err.py` (page errors in headless Chromium), `ui.py` (clicks through every control). |
 
 ## Build and test

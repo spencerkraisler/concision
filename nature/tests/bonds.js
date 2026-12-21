@@ -1,5 +1,5 @@
 // Stress test for bonds. Sticky plants, a genome that bonds, unbonds and turns at random, and predators that eat bonded cells.
-// Every update: each bond is on both cells, points at a living organism, bonded cells never moved, energy stays in range.
+// Every update: each bond is on both cells, points at a living organism, bonded cells never moved, carbon stays in range.
 const N=require('../engine.js');const P=N.P,base={...P};let fails=0;const bad=m=>{fails++;if(fails<15)console.log('FAIL',m)};
 const L=n=>N.LET[N.OP[n]];
 const STICKY='wycagcy'+L('photo')+L('stick')+'vfcaxgab';
@@ -9,7 +9,7 @@ for(let run=0;run<8;run++){Object.assign(P,base,{WRAP:run%2,CHECK:1,MU:run<4?0:0
   try{for(let u=1;u<=300;u++){
     for(let i=0;i<w.N;i++){const o=w.grid[i];if(o&&o.bonds)pos.set(o,i)}
     w.step();
-    for(let i=0;i<w.N;i++){const o=w.grid[i];if(!o)continue;if(o.e>P.EMAX+1e-9||!(o.e>0))bad(`run ${run} energy ${o.e}`);
+    for(let i=0;i<w.N;i++){const o=w.grid[i];if(!o)continue;if(o.c>P.CMAX||!(o.c>=1))bad(`run ${run} carbon ${o.c}`);
       if(o.bonds){bondsSeen++;if(pos.has(o)&&pos.get(o)!==i&&o.bonds&&o.born!==w.update-1){/* a bonded cell may have been born bonded this update; otherwise it must not move */const was=pos.get(o);if(w.grid[was]!==o&&o.bonds)bad(`run ${run} bonded cell moved`)}}
       for(let d=0;d<8;d++)if(o.bonds>>d&1){const k=w.cell(i,d),q=k<0?null:w.grid[k];if(!q)bad(`run ${run} u${u} bond to empty cell`);else if(!(q.bonds>>((d+4)%8)&1))bad(`run ${run} u${u} one-sided bond`)}}
     pos.clear();const b=w.bodies();if(b.big>maxBody)maxBody=b.big}

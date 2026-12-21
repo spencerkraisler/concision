@@ -9,7 +9,7 @@ async def main():
         await pg.goto('file://'+os.path.abspath('nature/index.html'));await pg.wait_for_timeout(9000)
         if OUT:await pg.screenshot(path=OUT+'/dish.png')
         await pg.click('#bRel');await pg.click('#seedP');await pg.wait_for_timeout(6000)
-        for m in ['diet','tr','lin']:
+        for m in ['diet','cx','free','body','lin']:
             await pg.click('#bView');await pg.click(f'#mode [data-m={m}]');await pg.wait_for_timeout(300)
             if OUT:await pg.screenshot(path=OUT+f'/dish_{m}.png')
         await pg.click('#dish',position={'x':180,'y':90});await pg.wait_for_timeout(800)

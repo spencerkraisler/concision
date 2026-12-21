@@ -1,0 +1,63 @@
+# Nature: investigation notes
+
+A running log of short investigations. Newest at the bottom. Each entry says what was measured, what was found, and what to do about it.
+
+---
+
+## 2026-12-20: Chemistry (old CO2 / O2 / corpse / energy model)
+
+**Question.** Does the air, corpse and energy system actually limit anything?
+
+**Method.** 100x100 dishes, 3,000 updates, plain plant and body plant. Counted why each `photo` and `resp` call failed, and tracked air per cell and energy.
+
+**Found.**
+- Air never ran out. `photo` failed for lack of CO2 in under 1% of calls. The dish starts with 24 CO2 per cell, but a body holds at most 12 carbon, so the air can never be used up.
+- Energy sat full. Median energy was 58 of 60. Most `resp` calls failed because energy was already full.
+- A death treadmill. `photo` gave carbon and energy together, so a cell full of carbon could earn no energy. A baby born onto a corpse swallowed the corpse's carbon, started full, and starved in about 3 updates, leaving a full corpse for the next baby. About 8% of a plain-plant dish died this way every update.
+- Only space was scarce.
+
+**Done.** Replaced the whole system with one stock, carbon. Free carbon sits in each cell; body carbon sits in organisms; the total is exact. `photo` turns free carbon into body carbon. Every cost burns body carbon back into free carbon. Death returns all of it. O2, CO2, corpses, rot, the energy bar, `resp`, `ferm` and `pump` are gone. `air` became `soil`.
+
+**Also done.** Diet is now set by each cell's behavior: its first successful `photo` makes it a plant, its first successful `bite` makes it an animal, and it can never do the other. No cell is an omnivore. A body can still hold both kinds of cell.
+
+---
+
+## 2026-12-20: The DNA system
+
+**Question.** What do evolved genomes actually use, and what in an organism is not set by its DNA?
+
+**Method.** New carbon model. 100x100, 2,500 updates, one dish from the plain plant and one from the body plant. Counted how often each instruction ran in the last 200 updates, how often each letter appears in genomes, and the complexity meter (letters used and kinds of instruction used per copy cycle).
+
+**Found.**
+
+| | Plant start | Body plant start |
+| --- | --- | --- |
+| Median genome length | 17 (ancestor 16) | 35 (ancestor 32) |
+| Share of genome used | 89% | 83% |
+| Median kinds of instruction used | 11 | 19 |
+| Most kinds used by any cell | 19 | 25 |
+| Animals | 9% | 2% |
+
+1. **Single-celled genomes barely grow; body genomes grow a little.** From the plain plant, length stayed at 17 to 18 for 4,000 updates (new model). From the body plant, it stayed at 31 for 5,000 updates (new model) and reached 35 by update 1,000 in the old model. Spencer sees about 40 in the live (old) build. So growth happens mainly in bodies, which have more ways to use extra code. Nothing pays a single cell for extra code: a longer program only slows its copy loop. *Correction: a first draft of this entry said "genomes do not grow", which was too strong.*
+2. **About 30 of the 44 instructions are noise.** Each runs under 0.5% of the time, mostly as hitchhikers. In the plant dish the top five (`photo`, `mov-head`, `h-copy`, `h-divide`, `if-label`) make up 73% of everything run. The math and stack instructions (`shift-l`, `shift-r`, `nand`, `push`, `pop`, `swap-stk`, `get-head`, `set-flow`) have almost nothing to compute. A point mutation picks one of 44 letters at random, so most mutations land on something useless.
+3. **Defenses never evolve from the plain plant.** `shell`, `thorn` and `coat` ran 0.00% of the time. Animals are present (9%), so the pressure exists. A defense costs 2 carbon up front, out of a cap of 12, and pays off only after a bite.
+4. **Not everything comes from the DNA.**
+   - The lock-and-key signature and key are hidden 8-bit genes kept outside the genome.
+   - The mutation rate is a hidden number kept outside the genome.
+   - Lifespan (400) and the carbon cap (12) are fixed for everyone.
+   - The direction a newborn faces is random.
+5. **Senses are thin.** An organism can see one faced cell (`look`: empty, organism or wall), its own carbon, free carbon (`soil`), and whether it was bitten (`hurt`). It cannot tell a plant from an animal, or how crowded it is.
+
+**Ideas, best first.**
+1. **Put lock and key in the DNA.** Drop the hidden 8-bit genes. Use Avida-style labels instead: a cell's signature is the first nop label in its genome, and `bite` reads the nop label right after it as its key. A bite works best when the key matches the target's signature. Then the arms race is visible in the genome and evolves by ordinary mutation.
+2. **Let `look` tell plant from animal.** Return 0 empty, 1 plant, 2 animal, 3 undecided, 4 wall. This is one small primitive, and it gives predators and prey something to act on (bite only plants, shell only when an animal is in front).
+3. **Trim the instruction set.** Remove the math and stack instructions that nothing uses, or the rarest of them. Fewer letters means each mutation is more likely to matter. The catch: these are what a program would compute with, so trim only those that stay below 0.2% across several runs.
+4. **Make defenses cheaper to start.** For example, the first shell point costs 1 instead of 2, while upkeep still grows with points squared.
+5. **Give the program something to compute.** Genomes will only grow if longer programs pay. The best levers are ecological: a world that changes (light that moves, carbon pulses) and better senses, so that "if X then Y" logic has a payoff.
+6. **Mutation rate from DNA (later).** For example, a rare `fix` instruction that lowers the copy error rate for the copy it is part of. Low priority: the hidden rate already evolves.
+
+---
+
+## Goal (Spencer, 2026-12-20)
+
+Encourage multicellularity, specialization of cells within a body, and longer genomes. Every feature an organism has should come from its DNA. Bodies are where open-ended growth can happen, because a body can always find new uses for extra code.
