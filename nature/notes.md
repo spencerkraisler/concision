@@ -138,3 +138,17 @@ Encourage multicellularity, specialization of cells within a body, and longer ge
 5. **Lock and key in the DNA** (nop labels), so the arms race shows in genomes. With `if-other` in place, this is less urgent.
 6. **Free blocked bites** (BLOCKFREE 1): mixed results; revisit with more runs.
 7. **Mouth cells.** A body with leaf cells and an inner animal cell could evolve if bites by a body cell fed the whole body via sharing (they already do). Seed a hand-written "leaf + mouth" body to see if it holds.
+
+---
+
+## 2026-12-20: Day and night, rest, budding, lock and key in the DNA
+
+**Built (commit 8e94e18).**
+- Day and night (Settings, on by default): a day is 100 updates, and the last 10 have no light. A 120/20 cycle killed a young body dish on its first night (a cell burns about 0.5 carbon per update, and a fresh child holds about 6). 100/10 works: about half the plants die each night, and dishes recover by day.
+- New primitives: `light` (BX = light this update), `rest` (end the turn now; saves instruction costs), `bud` (cut all bonds, new body id), `sig` (signature = the nop label after it).
+- Lock and key are in the DNA. The key is the nop label right after `bite`; the match is (matching slots of 4) / 4. The hidden 8-bit genes and PBIT are gone.
+- Predators return: if none are left, a new group arrives at the next multiple of 200 updates.
+
+**Measured.**
+- `rest` evolves on its own under day and night: about 3,000 cells carried it by update 2,400, in both plant and body dishes.
+- Carnivores with everything combined, 3 plant dishes and 3 body dishes, 2,000 updates: no die-offs. Plant dishes held 160 to 670 animals; body dishes rose to 380 to 500.
