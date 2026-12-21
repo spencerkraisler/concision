@@ -189,7 +189,8 @@ function legendBar(lo,hi,lab,stops){const cb=$('#cbar');cb.hidden=!lab;if(!lab)r
 let off=null;
 function drawDish(){const cv=$('#dish'),AW=snap?snap.W:(P.WIDE?200:100),AH=snap?snap.H:(P.WIDE?200:100);cv.style.aspectRatio=AW+'/'+AH;const w=cv.clientWidth,dpr=devicePixelRatio||1;if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(w*dpr*AH/AW)){cv.width=Math.round(w*dpr);cv.height=Math.round(w*dpr*AH/AW)}const x=cv.getContext('2d');x.clearRect(0,0,cv.width,cv.height);
   $('#modeNote').textContent=NOTES[mode];const K=(c,t)=>`<span><i style="background:${c}"></i>${t}</span>`;
-  $('#dkey').innerHTML=mode==='diet'?K('#2e9e45','plant')+K('#d8452f','animal')+K('#a6abab','not yet'):mode==='body'?K('#5a9bd4','one body')+K('#dfe3dd','single cell'):mode==='lin'?K('#8e9bb3','relatives look alike'):'';
+  const KE=K('var(--card);outline:1px solid var(--line)','empty cell');
+  $('#dkey').innerHTML=mode==='free'?'':(mode==='diet'?K('#2e9e45','plant')+K('#d8452f','animal')+K('#a6abab','not yet'):mode==='body'?K('#5a9bd4','one body')+K('#dfe3dd','single cell'):mode==='lin'?K('#8e9bb3','relatives look alike'):mode==='df'?K('#dfe2dc','no defense'):'')+KE+(mode!=='free'?K('#2b3a3c','dark edge: body outline'):'');
   if(mode==='c')legendBar('0','12','body carbon',RAMP);else if(mode==='cx')legendBar('1','30+','kinds of instruction used',CXR);else if(mode==='df')legendBar('1','6+','shell points + thorns',DEF);else if(mode==='free')legendBar('0','20+','free carbon in the cell',FREER);else legendBar(0,0,'',[]);
   if(!snap)return;const W=snap.W,H=snap.H,N=W*H,S=4,WW=W*S,HH=H*S;if(!off||off.width!==WW||off.height!==HH){off=document.createElement('canvas');off.width=WW;off.height=HH}
   const ox=off.getContext('2d'),img=ox.createImageData(WW,HH),D=img.data;const lines=mode!=='free';
