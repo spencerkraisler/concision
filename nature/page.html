@@ -19,8 +19,9 @@ button{font:600 15px 'Instrument Sans',sans-serif;color:var(--ink);background:va
 [hidden]{display:none!important}
 canvas{display:block;width:100%}
 #dish{width:100%;border-radius:12px;background:var(--card);display:block;image-rendering:pixelated;touch-action:manipulation}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
-.stat{background:var(--card);border-radius:10px;padding:6px 8px}.stat b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.stat span{font-size:13px;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 0}
+.stat{background:var(--card);border-radius:8px;padding:3px 7px;line-height:1.2}.stat b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.stat span{display:block;font-size:11px;color:var(--mut)}
+.kv .stat b{font-size:16px}.kv .stat span{font-size:12px}
 .key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mut);margin:8px 0}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .cbar{margin:8px 0;font:600 12px 'JetBrains Mono',monospace;color:var(--mut)}#cbG{height:12px;border-radius:6px;margin-bottom:3px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -35,6 +36,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:5px 4px;bord
 #play{background:var(--ink);color:var(--bg);min-width:7em}#dU{flex:1;color:var(--mut);font-size:14px}
 .reset.arm{background:var(--off);color:#fff}
 select{font:600 16px 'Instrument Sans',sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;width:100%}
+.bar{display:flex;gap:6px;margin:0 0 6px}.bar .drop{flex:1;min-height:40px;padding:0 8px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar .drop[aria-expanded=true]{background:var(--ink);color:var(--bg)}
+.dishbox{position:relative;margin:0 -16px}.dishbox #dish{border-radius:0}
+.menu{position:absolute;top:6px;left:10px;right:10px;z-index:4;background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:calc(100% - 12px);overflow:auto}
+.menu #mode,.menu #airm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.menu #airm{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.menu button{min-height:40px;font-size:14px;border-radius:10px}.menu button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#mRel{display:flex;gap:6px}#mRel button{flex:1}.menu .stats{margin:0}
 .legend{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13px;color:var(--mut);margin:2px 0 4px}.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
 </style>
 <script id="eng">/*ENGINE*/</script>
@@ -42,16 +49,20 @@ select{font:600 16px 'Instrument Sans',sans-serif;color:var(--ink);background:va
 <nav class="tabs"><div class="seg"><button aria-pressed="true" data-t="dish">Dish</button><button aria-pressed="false" data-t="org">Organism</button><button aria-pressed="false" data-t="graphs">Graphs</button><button aria-pressed="false" data-t="set">Settings</button><button aria-pressed="false" data-t="guide">Guide</button></div></nav>
 
 <section id="t-dish">
+<div class="bar"><button id="bView" class="drop">Lineage ▾</button><button id="bStats" class="drop">Stats ▾</button><button id="bRel" class="drop">Release ▾</button></div>
+<div class="dishbox">
 <canvas id="dish"></canvas>
-<div class="stats"><div class="stat"><b id="sN">1</b><span>organisms</span></div><div class="stat"><b id="sPl">–</b><span>plants</span></div><div class="stat"><b id="sOm">–</b><span>omnivores</span></div><div class="stat"><b id="sCa">–</b><span>carnivores</span></div>
-<div class="stat"><b id="sCo">–</b><span>corpses</span></div><div class="stat"><b id="sO2">–</b><span>air that is O₂</span></div><div class="stat"><b id="sL">–</b><span>median length</span></div><div class="stat"><b id="sMu">–</b><span>median mutation</span></div>
-<div class="stat"><b id="sBc">–</b><span>cells in bodies</span></div><div class="stat"><b id="sBn">–</b><span>bodies</span></div><div class="stat"><b id="sBb">–</b><span>largest body</span></div></div>
-<h2>Color by</h2><div class="seg" id="mode"><button aria-pressed="true" data-m="lin">Lineage</button><button aria-pressed="false" data-m="tr">Traits</button><button aria-pressed="false" data-m="body">Bodies</button><button aria-pressed="false" data-m="diet">Diet</button><button aria-pressed="false" data-m="e">Energy</button><button aria-pressed="false" data-m="df">Defense</button><button aria-pressed="false" data-m="air">Air</button></div>
-<div class="seg" id="airm" style="margin-top:6px" hidden><button aria-pressed="true" data-a="share">O₂ share</button><button aria-pressed="false" data-a="co2">CO₂</button><button aria-pressed="false" data-a="o2">O₂</button><button aria-pressed="false" data-a="dead">Corpse carbon</button></div>
-<p class="sub sx" id="modeNote" style="margin-top:6px" hidden></p>
+<div class="menu" id="mView" hidden>
+<div id="mode"><button aria-pressed="true" data-m="lin">Lineage</button><button aria-pressed="false" data-m="tr">Traits</button><button aria-pressed="false" data-m="body">Bodies</button><button aria-pressed="false" data-m="diet">Diet</button><button aria-pressed="false" data-m="e">Energy</button><button aria-pressed="false" data-m="df">Defense</button></div>
+<div id="airm"><button aria-pressed="false" data-a="share">Air: O₂ share</button><button aria-pressed="false" data-a="co2">Air: CO₂</button><button aria-pressed="false" data-a="o2">Air: O₂</button><button aria-pressed="false" data-a="dead">Corpse carbon</button></div>
+</div>
+<div class="menu" id="mStats" hidden><div class="stats"><div class="stat"><b id="sPl">–</b><span>plants</span></div><div class="stat"><b id="sOm">–</b><span>omnivores</span></div><div class="stat"><b id="sCa">–</b><span>carnivores</span></div><div class="stat"><b id="sO2">–</b><span>air that is O₂</span></div>
+<div class="stat"><b id="sBn">–</b><span>bodies</span></div><div class="stat"><b id="sBc">–</b><span>median body size</span></div><div class="stat"><b id="sL">–</b><span>median genome length</span></div></div></div>
+<div class="menu" id="mRel" hidden><button id="seedP">20 predators</button><button id="seedB">20 body plants</button></div>
+</div>
+<p class="sub sx" id="modeNote" hidden></p>
 <div class="key" id="dkey"></div>
 <div class="cbar" id="cbar" hidden><div id="cbG"></div><div class="row" style="justify-content:space-between"><span id="cbLo"></span><span id="cbT"></span><span id="cbHi"></span></div></div>
-<h2>Release</h2><div class="row"><button id="seedP">20 predators</button><button id="seedB">20 body plants</button></div>
 </section>
 
 <section id="t-org" hidden>
@@ -67,7 +78,8 @@ select{font:600 16px 'Instrument Sans',sans-serif;color:var(--ink);background:va
 <h2>Population by diet</h2><div class="legend" id="lgPop"></div><canvas id="gPop" style="height:180px"></canvas>
 <h2>Air</h2><div class="legend" id="lgAir"></div><canvas id="gAir" style="height:180px"></canvas>
 <h2>Where the carbon is</h2><div class="legend" id="lgC"></div><canvas id="gC" style="height:180px"></canvas>
-<h2>Multicellularity</h2><div class="legend" id="lgM"></div><canvas id="gMc" style="height:160px"></canvas>
+<h2>Number of bodies</h2><canvas id="gBn" style="height:150px"></canvas>
+<h2>Body size (cells)</h2><div class="legend" id="lgM"></div><canvas id="gMc" style="height:160px"></canvas>
 <h2>Defenses</h2><div class="legend" id="lgD"></div><canvas id="gDef" style="height:160px"></canvas>
 <h2>Median genome length</h2><canvas id="gLn" style="height:150px"></canvas>
 <h2>Median mutation rate (%)</h2><canvas id="gMu" style="height:150px"></canvas>
@@ -77,8 +89,8 @@ select{font:600 16px 'Instrument Sans',sans-serif;color:var(--ink);background:va
 <h2>Predation</h2><p class="sub sx">Off: bite works only on corpses, so nothing can eat a living organism.</p><div class="seg" data-p="PRED"><button data-v="0">Off</button><button data-v="1">On</button></div>
 <h2>Light</h2><p class="sub sx">Photosynthesis steps each cell gets per update.</p><div class="seg" data-p="LIGHT"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="6">6</button></div>
 <h2>Mutation rate</h2><p class="sub sx">Chance each copied letter comes out random. Evolving: each lineage carries its own rate, and a child's rate is its parent's times about ±20%. The rate you pick is where a new dish starts.</p><div class="seg" data-p="MUEVO" style="margin-bottom:6px"><button data-v="0">Fixed</button><button data-v="1">Evolving</button></div><div class="seg" data-p="MU"><button data-v="0.0025">0.25%</button><button data-v="0.0075">0.75%</button><button data-v="0.02">2%</button></div>
-<h2>First organism (new dish)</h2><select id="first"></select><p class="sub sx" style="margin-top:6px">Save organisms from the Organism tab to add them here.</p>
-<h2>Dish size (new dish)</h2><p class="sub sx">The wide dish has twice the room, so more lineages and chases can run side by side. It runs about half as many updates per second.</p><div class="seg" data-p="WIDE"><button data-v="0">100 × 100</button><button data-v="1">200 × 100</button></div>
+<h2>First organism (new dish)</h2><select id="first"></select><p class="sub sx" style="margin-top:6px">Save organisms from the Organism tab to add them here.</p><div class="row"><button id="clrSaved">Clear saved organisms</button></div>
+<h2>Dish size (new dish)</h2><p class="sub sx">The big dish has four times the room, so more lineages and chases can run side by side. It runs about a quarter as many updates per second.</p><div class="seg" data-p="WIDE"><button data-v="0">100 × 100</button><button data-v="1">200 × 200</button></div>
 </section>
 
 <section id="t-guide" hidden>
@@ -89,7 +101,7 @@ select{font:600 16px 'Instrument Sans',sans-serif;color:var(--ink);background:va
 <p>Every cell holds some CO₂ and O₂. Body carbon counts as pure carbon.</p>
 <table><tr><td><b>photo</b></td><td>CO₂ + light → 1 body carbon + O₂, plus energy</td></tr>
 <tr><td><b>resp</b></td><td>1 body carbon + O₂ → CO₂, plus energy. Does nothing if energy is already full.</td></tr>
-<tr><td><b>bite</b></td><td>Takes up to 4 carbon from the faced living organism, if predation is on. A full eater kills instead (costs 3 energy), leaving a corpse its waiting child can be born onto. A shell point on the target absorbs the bite.</td></tr><tr><td><b>shell</b></td><td>Spends 2 energy for one shell point. Each point absorbs one unit of bite power.</td></tr><tr><td><b>coat</b></td><td>Spends 2 of its own energy to give the faced organism a shell point.</td></tr><tr><td><b>thorn</b></td><td>Spends 2 energy for one thorn. Biting a thorny organism costs the biter 4 energy per thorn, even if the bite works.</td></tr><tr><td><b>hurt</b></td><td>Reads 1 if it was bitten in the last 5 updates. Lets a plant build defenses only under attack.</td></tr><tr><td><b>send, recv</b></td><td>Pass a number to the faced organism's inbox, and read the oldest number in its own. Lets neighbors warn each other.</td></tr><tr><td><b>far</b></td><td>The next child lands 2 to 3 cells ahead, if that cell is free.</td></tr><tr><td><b>pump</b></td><td>Pulls up to 2 CO₂ from the faced cell into its own, or 2 O₂ if followed by nop-C. Costs 0.5. Lets plants grow where the air is thin.</td></tr><tr><td><b>ferm</b></td><td>Fermentation: burns 1 body carbon with no O₂ for 1 energy (breathing gives 3). The carbon is dumped as waste on a free neighbor cell, where it sits like a corpse until it rots or is eaten.</td></tr>
+<tr><td><b>bite</b></td><td>Takes up to 4 carbon from the faced living organism, if predation is on. A full eater kills instead (costs 3 energy), leaving a corpse its waiting child can be born onto. A shell point on the target absorbs the bite.</td></tr><tr><td><b>shell</b></td><td>Spends 2 energy for one shell point. Each point absorbs one unit of bite power.</td></tr><tr><td><b>coat</b></td><td>Spends 2 of its own energy to give the faced organism a shell point.</td></tr><tr><td><b>thorn</b></td><td>Spends 2 energy for one thorn. Biting a thorny organism costs the biter 2 energy per thorn, even if the bite works.</td></tr><tr><td><b>hurt</b></td><td>Reads 1 if it was bitten in the last 5 updates. Lets a plant build defenses only under attack.</td></tr><tr><td><b>send, recv</b></td><td>Pass a number to the faced organism's inbox, and read the oldest number in its own. Lets neighbors warn each other.</td></tr><tr><td><b>far</b></td><td>The next child lands 2 to 3 cells ahead, if that cell is free.</td></tr><tr><td><b>pump</b></td><td>Pulls up to 2 CO₂ from the faced cell into its own, or 2 O₂ if followed by nop-C. Costs 0.5. Lets plants grow where the air is thin.</td></tr><tr><td><b>ferm</b></td><td>Fermentation: burns 1 body carbon with no O₂ for 1 energy (breathing gives 3). The carbon is dumped as waste on a free neighbor cell, where it sits like a corpse until it rots or is eaten.</td></tr>
 <tr><td><b>rot</b></td><td>A corpse slowly turns its carbon into CO₂. Each step uses one O₂.</td></tr></table>
 <p><b>Air spreads slowly.</b> Each update, one twentieth of the difference between two neighboring cells flows across. So crowds change their own air: plant mats use up CO₂, and breathers and rotting corpses use up O₂. Those are dead zones.</p><p><b>Eating loses carbon.</b> An eater keeps about 75% of each bite. The rest is breathed off as CO₂ on the spot, using O₂. A bite is sized to what the eater can still hold.</p><p>So the total of CO₂ + O₂ never changes (oxygen), and the total of CO₂ + body carbon + corpse carbon never changes (carbon). Air spreads between neighboring cells.</p>
 <h2>Lock and key</h2>
@@ -98,7 +110,7 @@ select{font:600 16px 'Instrument Sans',sans-serif;color:var(--ink);background:va
 <p>Shells and thorns have no limit. Each point costs more upkeep than the last (0.1 × points² per update), so how far a trait grows depends on how much it pays. Each shell point absorbs one bite and blocks 20% of the cell's light.</p>
 <h2>Bodies</h2>
 <p>A body is one clone. <b>stick</b> makes the next child be born bonded to its parent, so a lineage can grow into one connected body. Bonds only form at birth: two separate organisms can never bond. <b>unbond</b> breaks a bond, so a body can split off a piece that starts a new body. <b>nbond</b> reads how many bonds a cell has, so cells can act on where they are in the body: edge cells have few bonds, inner cells many.</p><p><b>Specialized cells.</b> Every cell in a body has the same DNA, as in real bodies. What differs is which parts of the program a cell runs. When a parent runs <b>stick</b>, the value in its BX register becomes the child's <b>fate</b>, and <b>fate</b> reads it back. So a genome can make different kinds of children, like "fate 1: photosynthesize and grow; fate 2: build shells and stop dividing," and grow a body with tissues.</p>
-<p>Each update, energy flows along every bond from the fuller cell to the emptier one (a quarter of the difference), so a body shares its food. Bonded cells cannot move. Each bond costs 0.05 energy per update. A bond breaks when either cell dies.</p>
+<p>Each update, energy flows along every bond from the fuller cell to the emptier one (a quarter of the difference), so a body shares its food. A stuck child bonds to its parent and to every neighbor already in the same body, so a body is a mesh: one death does not split it. Each bond costs 0.05 energy per update. A bond breaks when either cell dies.</p>
 <h2>What things cost</h2>
 <p>Every instruction costs 0.02 energy. Actions cost more. Defenses also cost energy every update they're kept.</p>
 <table><tr><td><b>photo, resp</b></td><td>make energy (1 and 3)</td></tr>
@@ -114,7 +126,7 @@ select{font:600 16px 'Instrument Sans',sans-serif;color:var(--ink);background:va
 <h2>Energy and death</h2>
 <p>Energy is not conserved. It comes from photo and resp. Every instruction costs a little, and move and bite cost more. Each update also costs some upkeep: more for a bigger body, and more for each shell or thorn point. Crowding blocks light: every 3 living neighbors take away one photosynthesis step per update, down to 1. An organism dies when its energy runs out, when it reaches its lifespan, or when it's bitten down to zero carbon. A dead organism becomes a corpse that keeps all its carbon. Its energy is lost.</p>
 <h2>Birth</h2>
-<p>When an organism finishes copying itself, it holds the finished child until a neighbor cell is free: empty, or a corpse. It checks at the start of each turn and right after it kills something or moves. The child goes to the cell the parent faces if that one is free, else a random free neighbor. It takes half its parent's carbon and energy. Born on a corpse, it absorbs the corpse's carbon up to the carbon cap (12), and the rest rots at once. If the parent finishes a second copy before placing the first, the first is lost.</p><p>The dish is 100 by 100 (or 200 by 100, in Settings) and its edges are walls. Botched births are always on: an organism can split after copying only half of itself, which usually makes a broken child.</p>
+<p>When an organism finishes copying itself, it holds the finished child until a neighbor cell is free: empty, or a corpse. It checks at the start of each turn and right after it kills something or moves. The child goes to the cell the parent faces if that one is free, else a random free neighbor. It takes half its parent's carbon and energy. Born on a corpse, it absorbs the corpse's carbon up to the carbon cap (12), and the rest rots at once. If the parent finishes a second copy before placing the first, the first is lost.</p><p>The dish is 100 by 100 (or 200 by 200, in Settings) and its edges are walls. Botched births are always on: an organism can split after copying only half of itself, which usually makes a broken child.</p>
 <h2>Food skills</h2><p>Count the genome's photo letters and its bite and scav letters. Photo skill is the photo share squared; eating skill is the eating share squared. Each photo, bite or scav works only with that chance. A pure plant or pure predator is at 100%. A half-and-half genome is at 25% for both, so it does much worse in total than a specialist.</p><h2>Diet</h2>
 <p>Each organism counts the carbon it got from photo and from bite. Plant: under 10% from bites. Carnivore: over 90%. Omnivore: in between. Gray in Diet mode means it hasn't gained any carbon yet.</p>
 <h2>The starters</h2>
@@ -122,7 +134,7 @@ select{font:600 16px 'Instrument Sans',sans-serif;color:var(--ink);background:va
 <p>Predator: <span class="mono">wycagcyEdDzCvfcaxgab</span>. It stays put: it looks ahead, bites if something is there, turns, and breathes. It spreads by having children into the corpses of its kills, so predators move through the dish as fronts.</p>
 <h2>The body plant</h2>
 <p class="mono">wycagcUmmcmceRrneNyBCJdIvfcaxgab</p>
-<p>A hand-written multicellular plant.  Each cell's fate is its depth: how many generations it is from the founder of its body. Cells at depth 0 to 2 run stick, so their children join the body one level deeper. Cells at depth 3 form the rim: they grow a thorn, and they do not stick, so their children are born free and found new bodies next door. Every cell photosynthesizes and breathes (so a cell that is full of carbon can keep making energy), and builds a shell only right after it is bitten, paid for with energy shared from the rest of the body. It is the default first organism; pick Plant in Settings for a single-celled start. You can also drop 20 into a running dish.</p>
+<p>A hand-written multicellular plant.  Each cell's fate is its depth: how many generations it is from the founder of its body. Cells at depth 0 to 2 run stick, so their children join the body one level deeper. Cells at depth 3 form the rim: they grow a thorn, and they do not stick, so their children are born free and found new bodies next door. Every cell photosynthesizes and breathes (so a cell that is full of carbon can keep making energy), and builds a shell only right after it is bitten, paid for with energy shared from the rest of the body. Pick it under Settings → First organism, or drop 20 into a running dish.</p>
 <h2>Saving organisms</h2><p>On the Organism tab, Save keeps the organism's genome in a list in this browser. New dish from this saves it and starts a new dish with it as the only organism. Saved organisms appear under Settings → First organism. Only the genome is saved: a new dish always starts its first organism with the same carbon and energy, and with signature and key 0.</p>
 <h2>Instructions</h2><table id="gI"></table>
 </section>
@@ -131,7 +143,7 @@ select{font:600 16px 'Instrument Sans',sans-serif;color:var(--ink);background:va
 <script>
 function runner(NT,send){let w=null,run=false,ep=0,t=0;const P=NT.P;
  function snap(){const N=w.N,bd=new Uint8Array(N),bl=new Uint32Array(N),xc=new Uint8Array(N),xo=new Uint8Array(N),fb=new Uint8Array(N),df=new Uint8Array(N),k=new Uint8Array(N),hu=new Uint16Array(N),ph=new Uint16Array(N),di=new Uint8Array(N),e=new Uint8Array(N),c=new Uint8Array(N),cc=new Uint8Array(N),ox=new Float32Array(N);
-  for(let i=0;i<N;i++){const o=w.grid[i],a=w.O2[i]+w.CO2[i];ox[i]=a?w.O2[i]/a:0.5;xc[i]=Math.min(255,w.CO2[i]);xo[i]=Math.min(255,w.O2[i]);if(o){k[i]=1;hu[i]=Math.round(o.hue);ph[i]=Math.round(o.phi);const d=o.diet();di[i]=d<0?255:Math.round(d*250);e[i]=Math.min(255,Math.round(o.e/P.EMAX*255));c[i]=Math.min(255,o.c);df[i]=Math.min(6,o.arm+o.thorn);bd[i]=o.bonds;fb[i]=Math.round(o.fb*255)}else if(w.corpse[i]>0){k[i]=2;cc[i]=Math.min(255,w.corpse[i])}}
+  for(let i=0;i<N;i++){const o=w.grid[i],a=w.O2[i]+w.CO2[i];ox[i]=a?w.O2[i]/a:0.5;xc[i]=Math.min(255,w.CO2[i]);xo[i]=Math.min(255,w.O2[i]);if(o){k[i]=1;hu[i]=Math.round(o.hue);ph[i]=Math.round(o.phi);const d=o.diet();di[i]=d<0?255:Math.round(d*250);e[i]=Math.min(255,Math.round(o.e/P.EMAX*255));c[i]=Math.min(255,o.c);df[i]=Math.min(6,o.arm+o.thorn);bd[i]=o.bonds;fb[i]=o.food}else if(w.corpse[i]>0){k[i]=2;cc[i]=Math.min(255,w.corpse[i])}}
   for(let i=0;i<N;i++){const o=w.grid[i];bl[i]=o&&o.bonds?o.bid%4294967295:0}
   return {W:w.W,H:w.H,bd,bl,xc,xo,k,hu,ph,di,e,c,cc,ox,df,fb}}
  function loop(){t=0;if(!run||!w)return;const t0=Date.now();do{w.step()}while(Date.now()-t0<send.budget);const st=w.stats();send({ep,type:'tick',st,snap:snap()});t=setTimeout(loop,send.gap)}
@@ -145,7 +157,7 @@ function runner(NT,send){let w=null,run=false,ep=0,t=0;const P=NT.P;
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],NT=NATURE,P=NT.P;
 const DESC=["nop: does nothing; changes the instruction before it, or is part of a label","nop: modifier, or part of a label","nop: modifier, or part of a label","if BX ≠ CX, run next; else skip it","if BX < CX, run next; else skip it","if the last copied letters match the label's complement, run next; else skip","move the instruction pointer (or modified head) to the flow head","move a head forward by CX","copy a head's position into CX","set the flow head to the position in CX","shift BX right (halve)","shift BX left (double)","BX + 1","BX − 1","push BX onto the stack","pop the stack into BX","switch stacks","swap BX and CX","BX = BX + CX","BX = BX − CX","BX = NAND(BX, CX)","copy the rest of the genome from read head to write head in one step (mutations happen here, letter by letter)","allocate space for the child","split off the child if enough was copied and a neighbor cell is free","find the label's complement ahead; put the flow head after it","turn to face the next neighbor clockwise","turn to face the next neighbor counter-clockwise",
- "photosynthesize once: CO₂ + light → 1 body carbon + O₂, plus energy","breathe once: 1 body carbon + O₂ → CO₂, plus energy","take up to 4 carbon from the faced living organism; if already full, kill it instead and leave a corpse","step into the faced cell if it's empty","BX = what the faced cell holds: 0 empty, 1 organism, 2 corpse, 3 wall","BX = genome similarity (0–100) to the faced organism, or −1","BX = own carbon, CX = own energy","BX = local O₂, CX = local CO₂","take up to 4 carbon from the faced corpse","spend energy on one shell point; each point absorbs one unit of bite power","give 2 energy to the faced organism","BX = 1 if it was bitten in the last 5 updates, else 0","put BX into the faced organism's inbox","BX = the oldest number in its inbox (0 if empty)","spend own energy to give the faced organism one shell point","spend energy on one thorn; each thorn costs a biter 4 energy per bite","the next child lands 2 to 3 cells ahead instead of next door","spend energy on one jaw point; each adds one unit of bite power (breaks one more shell point)","spend energy on one leg point; each lets move go one more cell","pull up to 2 CO₂ (or O₂, with a nop-C after it) from the faced cell into its own; costs 0.5","ferment: burn 1 body carbon without O₂ for 1 energy; the carbon is dumped as waste on a free neighbor cell","the next child is born bonded to its parent","break the bond with the faced cell","BX = how many bonds this cell has","BX = this cell's fate: the number its parent passed it when it was born stuck (0 otherwise)"];
+ "photosynthesize once: CO₂ + light → 1 body carbon + O₂, plus energy","breathe once: 1 body carbon + O₂ → CO₂, plus energy","take up to 4 carbon from the faced living organism; if already full, kill it instead and leave a corpse","step into the faced cell if it's empty","BX = what the faced cell holds: 0 empty, 1 organism, 2 corpse, 3 wall","BX = genome similarity (0–100) to the faced organism, or −1","BX = own carbon, CX = own energy","BX = local O₂, CX = local CO₂","take up to 4 carbon from the faced corpse","spend energy on one shell point; each point absorbs one unit of bite power","give 2 energy to the faced organism","BX = 1 if it was bitten in the last 5 updates, else 0","put BX into the faced organism's inbox","BX = the oldest number in its inbox (0 if empty)","spend own energy to give the faced organism one shell point","spend energy on one thorn; each thorn costs a biter 2 energy per bite","the next child lands 2 to 3 cells ahead instead of next door","spend energy on one jaw point; each adds one unit of bite power (breaks one more shell point)","spend energy on one leg point; each lets move go one more cell","pull up to 2 CO₂ (or O₂, with a nop-C after it) from the faced cell into its own; costs 0.5","ferment: burn 1 body carbon without O₂ for 1 energy; the carbon is dumped as waste on a free neighbor cell","the next child is born bonded to its parent","break the bond with the faced cell","BX = how many bonds this cell has","BX = this cell's fate: the number its parent passed it when it was born stuck (0 otherwise)"];
 // DESC is in the order of NT.ALL (every instruction the CPU knows); DS(c) looks up the description for opcode c.
 const DS=c=>DESC[NT.ALL.indexOf(NT.NAMES[c])];
 const ROLE=c=>c>=NT.OP.photo?4:c<3?0:'vwxyfg'.includes(NT.LET[c])?1:'dehij'.includes(NT.LET[c])?3:2;
@@ -153,7 +165,7 @@ let airm='share',ep=0,send=()=>{},worker=null,fb=false,got=false,snap=null,mode=
 const WIN=20000;
 function onData(d){if(d.ep!==ep)return;got=true;
   if(d.type==='tick'){snap=d.snap;GW=snap.W;const s=d.st;stats(s);drawDish();
-    const air=s.CO2+s.O2;hist.push({u:s.update,n:s.n,pl:s.plants,om:s.omni,ca:s.carni,un:s.unknown,co2:s.CO2,o2:s.O2,cair:s.CO2,clive:s.live,cdead:s.dead,bc:s.inBodies,bb:s.bigBody,sh:s.shelled,th:s.thorny,len:s.mlen,mu:s.mmu*100});
+    const air=s.CO2+s.O2;hist.push({u:s.update,n:s.n,pl:s.plants,om:s.omni,ca:s.carni,un:s.unknown,co2:s.CO2,o2:s.O2,cair:s.CO2,clive:s.live,cdead:s.dead,bc:s.medBody||0,bb:s.bigBody,bn:s.bodies,sh:s.shelled,th:s.thorny,len:s.mlen,mu:s.mmu*100});
     hist=hist.filter(q=>q.u>s.update-WIN);if(hist.length>600){const h2=[];for(let i=0;i<hist.length;i+=2)h2.push(hist[i]);hist=h2}
     if(tab==='graphs')drawGraphs()}
   else if(d.type==='org')showOrg(d)}
@@ -162,17 +174,16 @@ function startWorker(){try{const src=$('#eng').textContent+'\n'+runner.toString(
  worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));worker.onmessage=e=>onData(e.data);worker.onerror=()=>fallback();send=m=>worker.postMessage(m)}catch(e){fallback()}}
 const S={};
 function params(){return {PRED:P.PRED,LIGHT:P.LIGHT,MU:P.MU,MUEVO:P.MUEVO}}
-function init(){ep++;got=false;snap=null;hist=[];pickI=-1;send({cmd:'init',ep,W:P.WIDE?200:100,H:100,anc:firstGenome(),p:params()});if(running)send({cmd:'run'});setTimeout(()=>{if(!got&&!fb)fallback()},4000);drawDish()}
+function init(){ep++;got=false;snap=null;hist=[];pickI=-1;send({cmd:'init',ep,W:P.WIDE?200:100,H:P.WIDE?200:100,anc:firstGenome(),p:params()});if(running)send({cmd:'run'});setTimeout(()=>{if(!got&&!fb)fallback()},4000);drawDish()}
 /* colors */
 function oklch(L,C,H){const h=H*Math.PI/180,a=C*Math.cos(h),b=C*Math.sin(h),l=(L+0.3963377774*a+0.2158037573*b)**3,m=(L-0.1055613458*a-0.0638541728*b)**3,s=(L-0.0894841775*a-1.2914855480*b)**3;
   const f=x=>{x=Math.max(0,Math.min(1,x));return Math.round(255*(x<=0.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-0.055))};
   return [f(4.0767416621*l-3.3077115913*m+0.2309699292*s),f(-1.2684380046*l+2.6097574011*m-0.3413193965*s),f(-0.0041960863*l-0.7034186147*m+1.7076147010*s)]}
-// Traits: start from green (photo skill) and red (eating skill), pull toward purple by defense (shell + thorns),
-// then let the lineage nudge hue a little and shade up and down, so relatives still look alike.
-const TR=new Map(),AV=d=>[Math.cos(d*Math.PI/180),Math.sin(d*Math.PI/180)];const VG=AV(140),VR=AV(28),VP=AV(305);
-function trait(fb,df,H,phi){const k=(fb>>4)*7*64+df*64+((H>>4)&15)*4+(phi>>6&3);let c=TR.get(k);if(c)return c;const t=fb/255,q=0.7*df/6;
-  let a=(1-t)*VG[0]+t*VR[0],b=(1-t)*VG[1]+t*VR[1];a=(1-q)*a+q*VP[0];b=(1-q)*b+q*VP[1];const h=Math.atan2(b,a)*180/Math.PI+18*Math.sin(H*Math.PI/180);
-  c=oklch(0.64+0.1*Math.sin(phi*Math.PI/180),0.14,(h+360)%360);TR.set(k,c);return c}
+// Traits. Food: the genome's photo and bite letters decide green (all photo) through orange to red (all bite); gray if it has
+// neither. Defense: each shell point or thorn pulls the color toward purple. Nothing else changes the color.
+const TR=new Map();let TRC=null;
+function trait(fq,df){const k=fq*8+df;let c=TR.get(k);if(c)return c;if(!TRC)TRC=['#3f9e4d','#e0a030','#d6452f','#a6abab','#7b3fa8'].map(hex);const [GREEN,ORANGE,RED,NOFOOD,PURPLE]=TRC;let base;if(fq===255)base=NOFOOD;else{const t=fq/254;base=t<0.5?grad([GREEN,ORANGE],t*2):grad([ORANGE,RED],(t-0.5)*2)}
+  const q=Math.min(1,df/4)*0.75;c=[0,1,2].map(j=>Math.round(base[j]*(1-q)+PURPLE[j]*q));TR.set(k,c);return c}
 const TC=new Map();function torus(H,phi){const k=H*360+phi;let c=TC.get(k);if(c)return c;const f=phi*Math.PI/180;c=oklch(0.66+0.19*Math.sin(f),0.066+0.03*Math.cos(f),H);TC.set(k,c);return c}
 const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
 function grad(stops,t){t=Math.max(0,Math.min(1,t))*(stops.length-1);const i=Math.min(stops.length-2,Math.floor(t)),f=t-i,a=stops[i],b=stops[i+1];return [0,1,2].map(j=>Math.round(a[j]*(1-f)+b[j]*f))}
@@ -180,19 +191,19 @@ const DIET=['#2e9e45','#d9b51c','#d8452f'].map(hex),RAMP=['#f3efe0','#c9e3c4','#
 SINGLE=hex('#dfe3dd'),BC=new Map();function bodyCol(L){let c=BC.get(L);if(c)return c;const h=(L*137.508)%360;c=oklch(0.62+0.08*Math.sin(L),0.15,h);if(BC.size>5000)BC.clear();BC.set(L,c);return c}
 const CO2R=['#f7f3ea','#c79a5e','#6b3f17'].map(hex),O2R=['#f3f6fa','#7fb0e6','#14457f'].map(hex),DEADR=['#e9c9a8','#8a5a32','#2e1a0c'].map(hex),EMPTYC=hex('#eef0ec'),CORPSE=hex('#5a4636'),UNK=hex('#9aa3a3'),DEF=['#e8c9e6','#b05fb0','#4a1a5c'].map(hex),NODEF=hex('#dfe2dc');
 const probe=document.createElement('i');probe.hidden=true;document.body.appendChild(probe);const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
-const NOTES={body:'Each multicellular body keeps its own color for as long as it lasts. A body that grew by joining others shows patches of each color. Single cells are pale gray. A darker edge outlines each body.',tr:'Lineage color tinted by traits. Green: photosynthesis skill. Red: eating skill. Purple: shells and thorns. Relatives stay similar.',lin:'Each child inherits its parent\'s color, and every mutation nudges it. Similar colors mean close relatives.',diet:'Share of carbon gained from bites. Green: plant. Yellow: omnivore. Red: carnivore. Gray: no carbon gained yet.',e:'Energy, from empty to full.',df:'Shell points plus thorns. Light gray: no defense.',air:'Air and locked carbon, cell by cell. Organisms are hidden. A white patch on the CO₂ map is a carbon dead zone: plants there cannot photosynthesize. A white patch on the O₂ map is a suffocation zone: nothing there can breathe.'};
+const NOTES={body:'Each multicellular body keeps its own color for as long as it lasts. A body that grew by joining others shows patches of each color. Single cells are pale gray. A darker edge outlines each body.',tr:'Food letters in the genome: green all photo, orange mixed, red all bite, gray none. Each shell point or thorn pulls toward purple.',lin:'Each child inherits its parent\'s color, and every mutation nudges it. Similar colors mean close relatives.',diet:'Share of carbon gained from bites. Green: plant. Yellow: omnivore. Red: carnivore. Gray: no carbon gained yet.',e:'Energy, from empty to full.',df:'Shell points plus thorns. Light gray: no defense.',air:'Air and locked carbon, cell by cell. Organisms are hidden. A white patch on the CO₂ map is a carbon dead zone: plants there cannot photosynthesize. A white patch on the O₂ map is a suffocation zone: nothing there can breathe.'};
 function legendBar(lo,hi,lab,stops){const cb=$('#cbar');cb.hidden=!lab;if(!lab)return;$('#cbG').style.background=`linear-gradient(90deg,${stops.map(c=>`rgb(${c})`).join(',')})`;$('#cbLo').textContent=lo;$('#cbHi').textContent=hi;$('#cbT').textContent=lab}
 let off=null;
-function drawDish(){const cv=$('#dish'),AW=snap?snap.W:(P.WIDE?200:100),AH=snap?snap.H:100;cv.style.aspectRatio=AW+'/'+AH;const w=cv.clientWidth,dpr=devicePixelRatio||1;if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(w*dpr*AH/AW)){cv.width=Math.round(w*dpr);cv.height=Math.round(w*dpr*AH/AW)}const x=cv.getContext('2d');x.clearRect(0,0,cv.width,cv.height);
+function drawDish(){const cv=$('#dish'),AW=snap?snap.W:(P.WIDE?200:100),AH=snap?snap.H:(P.WIDE?200:100);cv.style.aspectRatio=AW+'/'+AH;const w=cv.clientWidth,dpr=devicePixelRatio||1;if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(w*dpr*AH/AW)){cv.width=Math.round(w*dpr);cv.height=Math.round(w*dpr*AH/AW)}const x=cv.getContext('2d');x.clearRect(0,0,cv.width,cv.height);
   $('#modeNote').textContent=NOTES[mode];const K=(c,t)=>`<span><i style="background:${c}"></i>${t}</span>`,KC=K('#5a4636','corpse');
-  $('#dkey').innerHTML=mode==='air'?'':mode==='tr'?K('#4fa45a','makes food')+K('#d0573f','eats')+K('#9a5cc0','shells, thorns')+KC:mode==='body'?K('#5a9bd4','one body')+K('#dfe3dd','single cell')+KC:mode==='lin'?K('#8e9bb3','relatives look alike')+KC:KC;
+  $('#dkey').innerHTML=mode==='air'?'':mode==='tr'?K('#3f9e4d','photo genome')+K('#e0a030','mixed')+K('#d6452f','bite genome')+K('#a6abab','no food letters')+K('#7b3fa8','shells, thorns')+KC:mode==='body'?K('#5a9bd4','one body')+K('#dfe3dd','single cell')+KC:mode==='lin'?K('#8e9bb3','relatives look alike')+KC:KC;
   if(mode==='diet')legendBar('plant','carnivore','diet',DIET);else if(mode==='e')legendBar('0','full','energy',RAMP);else if(mode==='df')legendBar('1','6+','shell points + thorns',DEF);else if(mode==='air'){if(airm==='share')legendBar('all CO₂','all O₂','share of air that is O₂',AIR);else if(airm==='co2')legendBar('0','50+','CO₂ units in the cell',CO2R);else if(airm==='o2')legendBar('0','50+','O₂ units in the cell',O2R);else legendBar('1','20+','carbon locked in a corpse',DEADR)}else legendBar(0,0,'',[]);
   if(!snap)return;const W=snap.W,H=snap.H,N=W*H,S=3,WW=W*S,HH=H*S;if(!off||off.width!==WW||off.height!==HH){off=document.createElement('canvas');off.width=WW;off.height=HH}
   const ox=off.getContext('2d'),img=ox.createImageData(WW,HH),D=img.data;const lines=mode==='lin'||mode==='body'||mode==='tr';
   const put=(x,y,c)=>{const p=(y*WW+x)*4;D[p]=c[0];D[p+1]=c[1];D[p+2]=c[2];D[p+3]=255};
   for(let i=0;i<N;i++){let c=null;const k=snap.k[i];
     if(mode==='air'){if(airm==='share')c=grad(AIR,snap.ox[i]);else if(airm==='co2')c=grad(CO2R,snap.xc[i]/50);else if(airm==='o2')c=grad(O2R,snap.xo[i]/50);else c=k===2?grad(DEADR,snap.cc[i]/20):EMPTYC}
-    else if(k===1){if(mode==='lin')c=torus(snap.hu[i],snap.ph[i]);else if(mode==='tr')c=trait(snap.fb[i],snap.df[i],snap.hu[i],snap.ph[i]);else if(mode==='body')c=snap.bl[i]?bodyCol(snap.bl[i]):SINGLE;else if(mode==='diet')c=snap.di[i]===255?UNK:grad(DIET,snap.di[i]/250);else if(mode==='e')c=grad(RAMP,snap.e[i]/255);else c=snap.df[i]?grad(DEF,snap.df[i]/6):NODEF}
+    else if(k===1){if(mode==='lin')c=torus(snap.hu[i],snap.ph[i]);else if(mode==='tr')c=trait(snap.fb[i],snap.df[i]);else if(mode==='body')c=snap.bl[i]?bodyCol(snap.bl[i]):SINGLE;else if(mode==='diet')c=snap.di[i]===255?UNK:grad(DIET,snap.di[i]/250);else if(mode==='e')c=grad(RAMP,snap.e[i]/255);else c=snap.df[i]?grad(DEF,snap.df[i]/6):NODEF}
     else if(k===2)c=CORPSE;
     if(!c)continue;const x0=(i%W)*S,y0=Math.floor(i/W)*S;for(let dy=0;dy<S;dy++)for(let dx=0;dx<S;dx++)put(x0+dx,y0+dy,c)}
   // Bodies are drawn as one blob with a darker outline (like a membrane): along each side of a bonded cell that has no bond
@@ -204,8 +215,8 @@ function drawDish(){const cv=$('#dish'),AW=snap?snap.W:(P.WIDE?200:100),AH=snap?
   ox.putImageData(img,0,0);x.imageSmoothingEnabled=false;x.drawImage(off,0,0,cv.width,cv.height);
   if(pickI>=0&&mode!=='air'){const cs=cv.width/W;x.strokeStyle=css('--ink');x.lineWidth=2*dpr;x.strokeRect((pickI%W)*cs-1,Math.floor(pickI/W)*cs-1,cs+2,cs+2)}}
 const fmt=n=>n>=10000?(n/1000).toFixed(1)+'K':String(n);
-function stats(s){$('#sN').textContent=fmt(s.n);$('#sPl').textContent=fmt(s.plants);$('#sOm').textContent=fmt(s.omni);$('#sCa').textContent=fmt(s.carni);$('#sCo').textContent=fmt(s.corpses);
-  $('#sO2').textContent=Math.round(100*s.O2/Math.max(1,s.O2+s.CO2))+'%';$('#sL').textContent=Math.round(s.mlen);$('#sMu').textContent=(s.mmu*100).toFixed(2)+'%';$('#sBc').textContent=fmt(s.inBodies);$('#sBn').textContent=fmt(s.bodies);$('#sBb').textContent=fmt(s.bigBody);$('#dU').textContent='update '+s.update.toLocaleString()}
+function stats(s){$('#sPl').textContent=fmt(s.plants);$('#sOm').textContent=fmt(s.omni);$('#sCa').textContent=fmt(s.carni);
+  $('#sO2').textContent=Math.round(100*s.O2/Math.max(1,s.O2+s.CO2))+'%';$('#sBn').textContent=fmt(s.bodies);$('#sBc').textContent=s.bodies?(Math.round(s.medBody*10)/10):'–';$('#sL').textContent=Math.round(s.mlen);$('#dU').textContent='update '+s.update.toLocaleString()}
 /* graphs, grid on */
 function cvs(id){const c=$(id),w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio||1;c.width=w*d;c.height=h*d;const x=c.getContext('2d');x.scale(d,d);return [x,w,h]}
 function nice(v){if(v<=0)return 1;const p=10**Math.floor(Math.log10(v)),f=v/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
@@ -220,8 +231,8 @@ function chart(id,series,opt){opt=opt||{};const [x,w,h]=cvs(id),l=46,t=8,b=22,pw
   if(opt.stack){const base=hist.map(()=>0);for(const s of series){x.fillStyle=s.c;x.beginPath();hist.forEach((q,i)=>{const y=Y(base[i]+q[s.k]);i?x.lineTo(X(q),y):x.moveTo(X(q),y)});for(let i=hist.length-1;i>=0;i--)x.lineTo(X(hist[i]),Y(base[i]));x.closePath();x.globalAlpha=0.85;x.fill();x.globalAlpha=1;hist.forEach((q,i)=>base[i]+=q[s.k])}}
   else for(const s of series){x.strokeStyle=s.c;x.lineWidth=2;x.beginPath();hist.forEach((q,i)=>{i?x.lineTo(X(q),Y(q[s.k])):x.moveTo(X(q),Y(q[s.k]))});x.stroke()}}
 const SP=[{k:'pl',c:'#2e9e45',n:'plants'},{k:'om',c:'#d9b51c',n:'omnivores'},{k:'ca',c:'#d8452f',n:'carnivores'},{k:'un',c:'#9aa3a3',n:'no carbon yet'}],SA=[{k:'co2',c:'#9a6b3a',n:'CO₂'},{k:'o2',c:'#2f7fd1',n:'O₂'}],SC=[{k:'cair',c:'#9a6b3a',n:'air (CO₂)'},{k:'clive',c:'#2e9e45',n:'living bodies'},{k:'cdead',c:'#5a4636',n:'corpses'}];
-const leg=(id,s)=>$(id).innerHTML=s.map(z=>`<span><i style="background:${z.c}"></i>${z.n}</span>`).join('');leg('#lgPop',SP);leg('#lgAir',SA);leg('#lgC',SC);const SD=[{k:'sh',c:'#8f5bdb',n:'with a shell'},{k:'th',c:'#2e9e45',n:'with thorns'}];leg('#lgD',SD);const SMC=[{k:'bc',c:'#2b7a8c',n:'cells in bodies'},{k:'bb',c:'#d9468f',n:'largest body'}];leg('#lgM',SMC);
-function drawGraphs(){chart('#gPop',SP);chart('#gAir',SA);chart('#gC',SC,{stack:1});chart('#gDef',SD);chart('#gMc',SMC);chart('#gLn',[{k:'len',c:css('--ink')}]);chart('#gMu',[{k:'mu',c:css('--ink')}])}
+const leg=(id,s)=>$(id).innerHTML=s.map(z=>`<span><i style="background:${z.c}"></i>${z.n}</span>`).join('');leg('#lgPop',SP);leg('#lgAir',SA);leg('#lgC',SC);const SD=[{k:'sh',c:'#8f5bdb',n:'with a shell'},{k:'th',c:'#2e9e45',n:'with thorns'}];leg('#lgD',SD);const SMC=[{k:'bc',c:'#2b7a8c',n:'median'},{k:'bb',c:'#d9468f',n:'largest'}];leg('#lgM',SMC);const SBN=[{k:'bn',c:'#2b7a8c',n:'bodies'}];
+function drawGraphs(){chart('#gPop',SP);chart('#gAir',SA);chart('#gC',SC,{stack:1});chart('#gDef',SD);chart('#gMc',SMC);chart('#gBn',SBN);chart('#gLn',[{k:'len',c:css('--ink')}]);chart('#gMu',[{k:'mu',c:css('--ink')}])}
 /* organism */
 function showOrg(d){const o=d.o,i=d.i,W=GW;curOrg=o;$('#oMsg').textContent='';$('#oT').textContent=o?`Organism at row ${Math.floor(i/W)+1}, column ${i%W+1}`:`Cell at row ${Math.floor(i/W)+1}, column ${i%W+1}`;
   if(!o){$('#oSum').textContent=d.corpse>0?`A corpse holding ${d.corpse} carbon. Air here: ${d.O2} O₂, ${d.CO2} CO₂.`:`Empty. Air here: ${d.O2} O₂, ${d.CO2} CO₂.`;$('#oKV').innerHTML='';$('#oTape').innerHTML='';return}
@@ -235,25 +246,37 @@ $('#oTape').addEventListener('click',e=>{const t=e.target.closest('i');if(!t)ret
 let curOrg=null,saved=[];try{saved=JSON.parse(localStorage.getItem('nature.saved')||'[]')}catch(e){saved=[]}
 const store=()=>{try{localStorage.setItem('nature.saved',JSON.stringify(saved))}catch(e){}};
 const STARTERS=[['plant','Plant',()=>NT.ANC_PLANT],['body','Body plant',()=>NT.ANC_BODY]];
-function fillFirst(sel){const f=$('#first');const v=sel||f.value||'body';
-  f.innerHTML=STARTERS.map(([k,n])=>`<option value="${k}">${n}</option>`).join('')+saved.map((x,j)=>`<option value="s${j}">${x.name.replace(/[<&]/g,'')}</option>`).join('');f.value=v;if(f.value!==v)f.value='body'}
-function firstGenome(){const v=$('#first').value||'body';if(v[0]==='s'){const x=saved[+v.slice(1)];if(x)return x.g}const st=STARTERS.find(z=>z[0]===v);return st?st[2]():NT.ANC_PLANT}
+function fillFirst(sel){const f=$('#first');const v=sel||f.value||'plant';
+  f.innerHTML=STARTERS.map(([k,n])=>`<option value="${k}">${n}</option>`).join('')+saved.map((x,j)=>`<option value="s${j}">${x.name.replace(/[<&]/g,'')}</option>`).join('');f.value=v;if(f.value!==v)f.value='plant'}
+function firstGenome(){const v=$('#first').value||'plant';if(v[0]==='s'){const x=saved[+v.slice(1)];if(x)return x.g}const st=STARTERS.find(z=>z[0]===v);return st?st[2]():NT.ANC_PLANT}
 function saveCur(){if(!curOrg)return -1;const dt=curOrg.diet<0?'new':curOrg.diet<0.1?'plant':curOrg.diet>0.9?'carnivore':'omnivore';
   let j=saved.findIndex(x=>x.g===curOrg.g);if(j<0){saved.push({name:`Saved ${saved.length+1}: ${dt}, ${curOrg.g.length} letters${curOrg.bonds?', in a body':''}`,g:curOrg.g});j=saved.length-1;store()}fillFirst();return j}
 $('#oSave').onclick=()=>{const j=saveCur();$('#oMsg').textContent=j<0?'Tap an organism first.':`Saved as "${saved[j].name}". Pick it under Settings → First organism.`};
 $('#oNew').onclick=()=>{const j=saveCur();if(j<0){$('#oMsg').textContent='Tap an organism first.';return}fillFirst('s'+j);init();setTab('dish')};
+let clrT=0;$('#clrSaved').onclick=()=>{const b=$('#clrSaved');if(!saved.length){b.textContent='Nothing saved';setTimeout(()=>b.textContent='Clear saved organisms',1500);return}
+  if(!b.classList.contains('arm')){b.classList.add('arm','reset');b.textContent='Tap again to clear '+saved.length;clearTimeout(clrT);clrT=setTimeout(()=>{b.classList.remove('arm','reset');b.textContent='Clear saved organisms'},2500);return}
+  b.classList.remove('arm','reset');saved=[];store();fillFirst('plant');b.textContent='Cleared';setTimeout(()=>b.textContent='Clear saved organisms',1500)};
 fillFirst();
 $('#oRef').onclick=()=>{if(pickI>=0)send({cmd:'get',ep,i:pickI})};
 $('#dish').addEventListener('click',e=>{if(!snap)return;const r=e.target.getBoundingClientRect(),W=snap.W,cx=Math.min(W-1,Math.floor((e.clientX-r.left)/r.width*W)),cy=Math.min(snap.H-1,Math.floor((e.clientY-r.top)/r.height*snap.H));pickI=cy*W+cx;drawDish();send({cmd:'get',ep,i:pickI});setTab('org')});
 /* ui */
 function setTab(t){tab=t;$$('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));$$('main>section').forEach(s=>s.hidden=s.id!=='t-'+t);if(t==='graphs')drawGraphs();if(t==='dish')drawDish();scrollTo(0,0)}
 $$('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
-$$('#mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;$$('#mode button').forEach(z=>z.setAttribute('aria-pressed',z===b));$('#airm').hidden=mode!=='air';drawDish()});
-$$('#airm button').forEach(b=>b.onclick=()=>{airm=b.dataset.a;$$('#airm button').forEach(z=>z.setAttribute('aria-pressed',z===b));drawDish()});
-P.WIDE=1;
+// Dish screen menus: View (color modes and air maps), Stats, Release. One open at a time; tapping elsewhere closes it.
+const MENUS={bView:'mView',bStats:'mStats',bRel:'mRel'};
+function closeMenus(){for(const k in MENUS){$('#'+MENUS[k]).hidden=true;$('#'+k).setAttribute('aria-expanded','false')}}
+for(const k in MENUS)$('#'+k).onclick=e=>{e.stopPropagation();const m=$('#'+MENUS[k]),open=m.hidden;closeMenus();if(open){m.hidden=false;$('#'+k).setAttribute('aria-expanded','true')}};
+for(const k in MENUS)$('#'+MENUS[k]).addEventListener('click',e=>e.stopPropagation());
+document.addEventListener('click',closeMenus);
+const VNAME={lin:'Lineage',tr:'Traits',body:'Bodies',diet:'Diet',e:'Energy',df:'Defense'},ANAME={share:'O₂ share',co2:'CO₂',o2:'O₂',dead:'Corpse carbon'};
+function setView(m,a){mode=m;if(a)airm=a;$$('#mode button').forEach(z=>z.setAttribute('aria-pressed',String(m!=='air'&&z.dataset.m===m)));$$('#airm button').forEach(z=>z.setAttribute('aria-pressed',String(m==='air'&&z.dataset.a===airm)));
+  $('#bView').textContent=(m==='air'?ANAME[airm]:VNAME[m])+' ▾';closeMenus();drawDish()}
+$$('#mode button').forEach(b=>b.onclick=()=>setView(b.dataset.m));
+$$('#airm button').forEach(b=>b.onclick=()=>setView('air',b.dataset.a));
+P.WIDE=0;
 $$('#t-set .seg').forEach(g=>{const k=g.dataset.p,cur=()=>P[k];const mark=()=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v)===String(cur())));mark();
   g.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;P[k]=+v;send({cmd:'set',p:{[k]:+v}});mark()})});
-$('#seedP').onclick=()=>send({cmd:'pred',ep});$('#seedB').onclick=()=>send({cmd:'body',ep});
+$('#seedP').onclick=()=>{send({cmd:'pred',ep});closeMenus()};$('#seedB').onclick=()=>{send({cmd:'body',ep});closeMenus()};
 $('#play').onclick=()=>{running=!running;$('#play').textContent=running?'Pause':'Run';send({cmd:running?'run':'pause'})};
 let armT=0;$('#reset').onclick=()=>{const b=$('#reset');if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again';clearTimeout(armT);armT=setTimeout(()=>{b.classList.remove('arm');b.textContent='New dish'},2500);return}b.classList.remove('arm');b.textContent='New dish';init()};
 $('#gI').innerHTML=NT.NAMES.map((n,c)=>`<tr><td class="mono"><b>${NT.LET[c]}</b></td><td class="mono">${n}</td><td>${DS(c)}</td></tr>`).join('');

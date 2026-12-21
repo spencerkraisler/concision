@@ -8,9 +8,9 @@ async def main():
         errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:errs.append(m.type+':'+m.text) if m.type in('error','warning') else None)
         await pg.goto('file://'+os.path.abspath('nature/index.html'));await pg.wait_for_timeout(9000)
         if OUT:await pg.screenshot(path=OUT+'/dish.png')
-        await pg.click('#seedP');await pg.wait_for_timeout(6000)
-        for m in ['diet','air','lin']:
-            await pg.click(f'#mode [data-m={m}]');await pg.wait_for_timeout(300)
+        await pg.click('#bRel');await pg.click('#seedP');await pg.wait_for_timeout(6000)
+        for m in ['diet','tr','lin']:
+            await pg.click('#bView');await pg.click(f'#mode [data-m={m}]');await pg.wait_for_timeout(300)
             if OUT:await pg.screenshot(path=OUT+f'/dish_{m}.png')
         await pg.click('#dish',position={'x':180,'y':90});await pg.wait_for_timeout(800)
         if OUT:await pg.screenshot(path=OUT+'/org.png',full_page=True)

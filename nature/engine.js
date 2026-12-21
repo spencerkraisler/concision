@@ -21,9 +21,9 @@ const DIRS=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
 const P={
   W:100,H:100,WRAP:0,SLICE:20,
   MU:0.0075,MUEVO:1,MUMIN:0.0005,MUMAX:0.05,MUSTEP:0.2,INS:0.05,DEL:0.05,DUP:0.02,BOTCH:1,LMIN:8,LMAX:200,HSTEP:14,
-  LIGHT:6,EPHOTO:1,ERESP:3,EINST:0.02,EBITE:0.5,EFAR:1,UPK:0.1,UPKC:0.01,EMAX:60,
-  CMAX:12,CDIV:6,BITE:4,EKILL:3,ESHELL:2,AMAX:30,UPKQ:0.1,MATCHPOW:1,PBIT:0.003,SPEC:1,SPECPOW:2,PREDAT:300,EFF:0.75,UPKL:0,EPUMP:0.5,PUMPN:2,EFERM:1,SHADE:3,HURTWIN:5,ETHORN:2,TMAX:30,THIT:4,FAR:3,PRED:1,LIFE:400,ROT:0.03,DIFF:20,CO2_0:24,O2_0:2,C_0:10,E_0:20,
-  COPYN:1000,UPKB:0.05,SHARE:0.25,SHBLK:0.2,CHECK:0};
+  LIGHT:3,EPHOTO:1,ERESP:3,EINST:0.02,EBITE:0.5,EFAR:1,UPK:0.1,UPKC:0.01,EMAX:60,
+  CMAX:12,CDIV:6,BITE:4,EKILL:3,ESHELL:2,AMAX:30,UPKQ:0.1,MATCHPOW:1,PBIT:0.003,SPEC:1,SPECPOW:2,PREDAT:300,EFF:0.75,UPKL:0,EPUMP:0.5,PUMPN:2,EFERM:1,SHADE:3,HURTWIN:5,ETHORN:2,TMAX:30,THIT:2,FAR:3,PRED:1,LIFE:400,ROT:0.03,DIFF:20,CO2_0:24,O2_0:2,C_0:10,E_0:20,
+  COPYN:1000,UPKB:0.05,SHARE:0.25,SHBLK:0.2,MESH:1,CHECK:0};
 const rnd=n=>Math.floor(Math.random()*n);
 const pc8=x=>{let n=0;while(x){n+=x&1;x>>=1}return n};
 function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
@@ -50,7 +50,9 @@ Org.prototype.boot=function(){const g=this.g;this.mem=new Uint8Array(g.length*3+
   // Food skills come from the genome: fp = share of food letters that are photo, fb = share that are bite or scav.
   let p=0,b=0;for(let i=0;i<g.length;i++){const c=this.mem[i];if(c===OP.photo)p++;else if(c===OP.bite)b++}
   // Skills are the shares raised to SPECPOW, so a half-and-half genome is worse in total than a specialist.
-  this.fp=p+b?Math.pow(p/(p+b),P.SPECPOW):1;this.fb=p+b?Math.pow(b/(p+b),P.SPECPOW):1};
+  this.fp=p+b?Math.pow(p/(p+b),P.SPECPOW):1;this.fb=p+b?Math.pow(b/(p+b),P.SPECPOW):1;
+  // For display: bite share of food letters, 0 to 254; 255 if the genome has no food letters.
+  this.food=p+b?Math.round(254*b/(p+b)):255};
 Org.prototype.at=function(p){return this.mem[((p%this.len)+this.len)%this.len]};
 Org.prototype.use=function(p){if(p<this.L0)this.ex[p]=1};
 Org.prototype.modReg=function(d){const n=this.at(this.h[0]+1);if(n<3){this.h[0]=(this.h[0]+1)%this.len;this.use(this.h[0]);return n}return d};
@@ -193,11 +195,11 @@ World.prototype.unbondAll=function(o){if(!o.bonds)return;for(let d=0;d<8;d++)if(
 World.prototype.share=function(){const G=this.grid;for(let i=0;i<this.N;i++){const o=G[i];if(!o||!o.bonds)continue;
   for(let d=0;d<4;d++)if(o.bonds>>d&1){const k=this.cell(i,d),q=k<0?null:G[k];if(!q)continue;const f=(o.e-q.e)*P.SHARE;o.e-=f;q.e+=f}}};
 // Bodies: connected groups of bonded cells. Returns a label per cell (the smallest uid in its body, or 0 for single cells).
-World.prototype.bodies=function(){const G=this.grid,N=this.N,lab=new Float64Array(N),seen=new Uint8Array(N);let nb=0,cells=0,big=0;const st=[];
+World.prototype.bodies=function(){const G=this.grid,N=this.N,lab=new Float64Array(N),seen=new Uint8Array(N);let nb=0,cells=0,big=0;const st=[],sizes=[];
   for(let i=0;i<N;i++){const o=G[i];if(!o||!o.bonds||seen[i])continue;st.length=0;st.push(i);seen[i]=1;const mem=[];let mn=Infinity;
     while(st.length){const a=st.pop();mem.push(a);const oa=G[a];if(oa.uid<mn)mn=oa.uid;for(let d=0;d<8;d++)if(oa.bonds>>d&1){const k=this.cell(a,d);if(k>=0&&G[k]&&!seen[k]){seen[k]=1;st.push(k)}}}
-    if(mem.length>1){nb++;cells+=mem.length;if(mem.length>big)big=mem.length;for(const a of mem)lab[a]=mn}}
-  return {lab,nb,cells,big}};
+    if(mem.length>1){nb++;cells+=mem.length;sizes.push(mem.length);if(mem.length>big)big=mem.length;for(const a of mem)lab[a]=mn}}
+  return {lab,nb,cells,big,med:median(sizes)}};
 World.prototype.shell=function(o){if(o.arm>=P.AMAX||o.e<=P.ESHELL)return false;o.e-=P.ESHELL;o.arm++;return true};
 World.prototype.look=function(o){const j=this.facedIndex(o);if(j<0)return 3;if(this.grid[j])return 1;if(this.corpse[j]>0)return 2;return 0};
 World.prototype.kin=function(o){const j=this.facedIndex(o),q=j<0?null:this.grid[j];if(!q)return -1;return Math.round(100*jac(o.kmers(),q.kmers()))};
@@ -224,7 +226,10 @@ World.prototype.place2=function(o){if(!o.pend||o.dead||o.c<P.CDIV||o.e<=0)return
   // Signature and key are 8-bit genes: copied at birth, each bit flipping with chance PBIT.
   const flip=x=>{for(let b=0;b<8;b++)if(Math.random()<P.PBIT)x^=1<<b;return x};
   kid.face=rnd(8);kid.sig=flip(o.sig);kid.key=flip(o.key);o.kids++;
-  if(o.stick){o.stick=false;kid.fate=o.stickV;const d=this.dirTo(i,j);if(d>=0)this.link(o,d,kid)}this.births++;return kid};
+  // A stuck child bonds to its parent and to every neighbour already in the same body (same body id), so a body is a
+  // mesh rather than a family tree, and one death does not split it.
+  if(o.stick){o.stick=false;kid.fate=o.stickV;const d=this.dirTo(i,j);if(d>=0){this.link(o,d,kid);
+    if(P.MESH)for(let e=0;e<8;e++){if(kid.bonds>>e&1)continue;const k=this.cell(j,e),q=k<0?null:this.grid[k];if(q&&q.bonds&&q.bid===kid.bid)this.link(kid,e,q)}}}this.births++;return kid};
 
 // Rot: each corpse cell loses one carbon per update with probability ROT, if there is O2 to burn it with.
 World.prototype.rot=function(){const C=this.corpse,O=this.O2,X=this.CO2;for(let i=0;i<this.N;i++)if(C[i]>0&&O[i]>0&&Math.random()<P.ROT){C[i]--;O[i]--;X[i]++}};
@@ -266,7 +271,7 @@ const median=a=>{const n=a.length;if(!n)return 0;const b=Float64Array.from(a).so
 World.prototype.stats=function(){let n=0,pl=0,om=0,ca=0,un=0,corpses=0,sh=0,th=0;const L=[],M=[],E=[];
   for(let i=0;i<this.N;i++){if(this.corpse[i]>0)corpses++;const o=this.grid[i];if(!o)continue;n++;if(o.arm>0)sh++;if(o.thorn>0)th++;L.push(o.g.length);M.push(o.mu);E.push(o.e);
     const d=o.diet();if(d<0)un++;else if(d<0.1)pl++;else if(d>0.9)ca++;else om++}
-  const t=this.totals(),bd=this._bd=this.bodies();return {update:this.update,bodies:bd.nb,inBodies:bd.cells,bigBody:bd.big,n,shelled:sh,thorny:th,plants:pl,omni:om,carni:ca,unknown:un,corpses,mlen:median(L),mmu:median(M),me:median(E),...t,births:this.births,aborts:this.aborts,deaths:{...this.deaths}}};
+  const t=this.totals(),bd=this._bd=this.bodies();return {update:this.update,bodies:bd.nb,inBodies:bd.cells,bigBody:bd.big,medBody:bd.med,n,shelled:sh,thorny:th,plants:pl,omni:om,carni:ca,unknown:un,corpses,mlen:median(L),mmu:median(M),me:median(E),...t,births:this.births,aborts:this.aborts,deaths:{...this.deaths}}};
 
 return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_BODY};
 })();

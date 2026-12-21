@@ -8,19 +8,26 @@ async def main():
         errs=[];pg.on('pageerror',lambda e:errs.append('pageerror: '+str(e)));pg.on('console',lambda m:errs.append(m.type+': '+m.text) if m.type=='error' else None)
         await pg.goto('file://'+os.path.abspath('nature/index.html'));await pg.wait_for_timeout(6000)
         probs=[]
-        for m in ['lin','tr','body','diet','e','df','air']:
-            await pg.click(f'#mode [data-m={m}]');await pg.wait_for_timeout(150)
-            if m=='air':
-                for a in ['share','co2','o2','dead']:await pg.click(f'#airm [data-a={a}]');await pg.wait_for_timeout(150)
-        hidden=await pg.evaluate("document.querySelector('#airm').hidden");await pg.click('#mode [data-m=lin]')
-        if not hidden: pass
-        if not await pg.evaluate("document.querySelector('#airm').hidden"):probs.append('air submodes still shown outside Air mode')
+        for m in ['lin','tr','body','diet','e','df']:
+            await pg.click('#bView');await pg.click(f'#mode [data-m={m}]');await pg.wait_for_timeout(150)
+            if not await pg.evaluate("document.querySelector('#mView').hidden"):probs.append('view menu stays open after picking '+m)
+        for a in ['share','co2','o2','dead']:
+            await pg.click('#bView');await pg.click(f'#airm [data-a={a}]');await pg.wait_for_timeout(150)
+        lab=await pg.text_content('#bView')
+        if 'Corpse carbon' not in lab:probs.append('view button label wrong: '+lab)
+        await pg.click('#bStats');await pg.wait_for_timeout(200)
+        if await pg.evaluate("document.querySelector('#mStats').hidden"):probs.append('stats menu does not open')
+        sp=await pg.text_content('#sPl')
+        if sp.strip() in ('','–'):probs.append('stats empty: '+sp)
+        await pg.mouse.click(5,830);await pg.wait_for_timeout(200)
+        if not await pg.evaluate("document.querySelector('#mStats').hidden"):probs.append('stats menu does not close on outside tap')
+        await pg.click('#bView');await pg.click('#mode [data-m=lin]')
         # tap many cells and check Organism tab text
         kinds=set()
         for x,y in [(20,20),(100,60),(200,100),(300,150),(350,170),(5,5),(180,90)]:
             await pg.click('.tabs [data-t=dish]');await pg.evaluate("scrollTo(0,0)");await pg.wait_for_timeout(100)
             box=await pg.eval_on_selector('#dish','e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]}')
-            await pg.mouse.click(box[0]+x*box[2]/358,box[1]+y*box[3]/179);await pg.wait_for_timeout(500)
+            await pg.mouse.click(box[0]+x*box[2]/358,box[1]+y*box[3]/358);await pg.wait_for_timeout(500)
             t=await pg.text_content('#oT');sm=await pg.text_content('#oSum');kinds.add(sm.split('.')[0][:20])
             if 'NaN' in sm or 'undefined' in sm:probs.append('bad org summary: '+sm)
             kv=await pg.text_content('#oKV')
@@ -38,15 +45,15 @@ async def main():
         await pg.click('.tabs [data-t=graphs]');await pg.wait_for_timeout(800)
         # settings: toggle everything
         await pg.click('.tabs [data-t=set]')
-        for sel in ['[data-p=PRED] [data-v="0"]','[data-p=PRED] [data-v="1"]','[data-p=LIGHT] [data-v="1"]','[data-p=LIGHT] [data-v="6"]','[data-p=MUEVO] [data-v="0"]','[data-p=MU] [data-v="0.02"]','[data-p=MUEVO] [data-v="1"]','[data-p=MU] [data-v="0.0075"]','[data-p=WIDE] [data-v="0"]']:
+        for sel in ['[data-p=PRED] [data-v="0"]','[data-p=PRED] [data-v="1"]','[data-p=LIGHT] [data-v="1"]','[data-p=LIGHT] [data-v="6"]','[data-p=MUEVO] [data-v="0"]','[data-p=MU] [data-v="0.02"]','[data-p=MUEVO] [data-v="1"]','[data-p=MU] [data-v="0.0075"]','[data-p=WIDE] [data-v="1"]']:
             await pg.click(sel);await pg.wait_for_timeout(80)
         await pg.click('#reset');await pg.click('#reset');await pg.wait_for_timeout(3000)
         ar=await pg.evaluate("document.querySelector('#dish').style.aspectRatio")
-        if ar.replace(' ','')!='100/100':probs.append('square dish aspect wrong: '+ar)
-        await pg.click('[data-p=WIDE] [data-v="1"]');await pg.click('#reset');await pg.click('#reset');await pg.wait_for_timeout(3000)
+        if ar.replace(' ','')!='200/200':probs.append('big dish aspect wrong: '+ar)
+        await pg.click('[data-p=WIDE] [data-v="0"]');await pg.click('#reset');await pg.click('#reset');await pg.wait_for_timeout(3000)
         ar=await pg.evaluate("document.querySelector('#dish').style.aspectRatio")
-        if ar.replace(' ','')!='200/100':probs.append('wide dish aspect wrong: '+ar)
-        await pg.click('.tabs [data-t=dish]');await pg.click('#seedP');await pg.wait_for_timeout(1500)
+        if ar.replace(' ','')!='100/100':probs.append('small dish aspect wrong: '+ar)
+        await pg.click('.tabs [data-t=dish]');await pg.click('#bRel');await pg.click('#seedP');await pg.wait_for_timeout(1500)
         await pg.click('#play');await pg.wait_for_timeout(1500);u1=await pg.text_content('#dU');await pg.wait_for_timeout(1500);u2=await pg.text_content('#dU')
         if u1!=u2:probs.append('pause does not stop: '+u1+' -> '+u2)
         await pg.click('#play');t0=await pg.text_content('#dU');await pg.wait_for_timeout(10000);t1=await pg.text_content('#dU')

@@ -2,7 +2,7 @@
 
 A phone-first evolution sim of a tiny ecosystem.
 
-Each organism is one pixel on a 200 × 100 dish (100 × 100 in Settings). Its genome is a program in a small assembly language, with Avida's heads-based copy loop plus instructions for chemistry, senses and actions. Programs copy themselves, and copies mutate. There are no hard-coded plants or animals: an organism that runs `photo` acts like a plant, and one that runs `bite` and `resp` acts like a predator.
+Each organism is one pixel on a 100 × 100 dish (200 × 200 in Settings). Its genome is a program in a small assembly language, with Avida's heads-based copy loop plus instructions for chemistry, senses and actions. Programs copy themselves, and copies mutate. There are no hard-coded plants or animals: an organism that runs `photo` acts like a plant, and one that runs `bite` and `resp` acts like a predator.
 
 ## The chemistry
 
@@ -18,11 +18,11 @@ So CO₂ + O₂ never changes (oxygen), and CO₂ + body carbon + corpse carbon 
 ## Other features
 
 - Predators arrive at update 300. A bite works by lock and key: each organism has an 8-bit signature and an 8-bit key gene, and a bite succeeds with chance 1 − (differing bits ÷ 8).
-- Defenses: `shell` (absorbs bites, blocks some light), `thorn` (costs biters energy), `coat` (shell a neighbor), `hurt` (sense a recent bite). Upkeep grows with the square of the points.
-- Bodies: `stick` makes the next child be born bonded to its parent; bonded cells share energy. `fate` passes a number from parent to child, so one genome can make different cell types. A hand-written body plant is included.
+- Defenses: `shell` (absorbs a bite, blocks 20% of light per point), `thorn` (costs a biter 2 energy per bite), `coat` (shell a neighbor), `hurt` (sense a recent bite). Upkeep grows with the square of the points.
+- Bodies: `stick` makes the next child be born bonded to its parent and to every neighbor in the same body, so a body is a mesh. Bonded cells share energy. `fate` passes a number from parent to child, so one genome can make different cell types. A hand-written body plant is included.
 - Save an organism from the Organism tab and start a new dish with it.
 
-The in-app Guide explains every rule and instruction.
+The dish screen has View, Stats and Release dropdowns. The in-app Guide explains every rule and instruction.
 
 ## Files
 
