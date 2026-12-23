@@ -65,7 +65,7 @@ const OP={};NAMES.forEach((n,i)=>OP[n]=i);const A=n=>LET[OP[n]];
 const DIRS=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
 const P={
   W:100,H:100,WRAP:0,SLICE:20,
-  MU:0.0075,MUEVO:1,MUMIN:0.0005,MUMAX:0.05,MUSTEP:0.2,INS:0.05,DEL:0.05,DUP:0.02,BOTCH:1,LMIN:8,LMAX:200,HSTEP:14,
+  MU:0.0075,MUEVO:1,MUMIN:0.0005,MUMAX:0.05,MUSTEP:0.2,INS:0.05,DEL:0.05,DUP:0.05,BOTCH:1,LMIN:8,LMAX:200,HSTEP:14,
   // Carbon. NUTR: free carbon per cell at the start. C_0: carbon of a dropped organism. All costs below are in carbon.
   NUTR:8,C_0:8,CMAX:12,CDIV:6,BITE:4,EFF:0.75,LIGHT:3,SHADE:3,DIFF:20,
   EINST:0.02,UPK:0.1,EBITE:0.5,EKILL:3,ESHELL:2,ETHORN:2,THIT:2,EFAR:1,UPKQ:0.1,UPKB:0,
@@ -77,6 +77,9 @@ const P={
   KILLB:0,BSHADE:0,BLOCKFREE:0,
   // RETURN: if predators have died out, a new group arrives every RETURN updates.
   RETURN:200,
+  // Trade-offs between jobs. THBLK: share of light each thorn blocks (shells block SHBLK). RESTF: upkeep factor on the update
+  // after a cell rests; a cell that rested can't place a child that update. GRAD: 1 = light falls off from left to right.
+  THBLK:0.2,RESTF:0.5,GRAD:1,
   // KIN: genome similarity (k-mer Jaccard) at or above which if-other treats a neighbour as kin.
   KIN:0.65,
   // PKIN: 1 = the auto-dropped predators use the kin-aware starter (if-other bite: bite only non-kin).
@@ -96,6 +99,9 @@ const ANC_PREDK="wycagcy"+A("if-other")+A("bite")+"z"+"vfcaxgab";
 // Body plant (multicellular). Setup: fate -> BX, BX+1; CX 2 -> 4. If BX < CX (depth 0-2): stick, so the child joins the
 // body with fate = depth + 1. Swap, BX-1; if 3 < depth + 1 (depth 3, the rim): grow a thorn. Depth-3 cells do not stick,
 // so their children are born free and found new bodies. Loop: photo; if hurt, shell; copy; divide.
+// Leaf-and-mouth body (evolved in Spencer's dish, Dec 2026): grows with stick and bites strangers while it has room; a
+// crowded cell falls through to photo. The diet lock then makes border cells mouths and crowded inner cells leaves.
+const ANC_LEAF="wycagcOSCzSCvxPcyySCzSNzBaxggcySCab";
 const ANC_BODY="wycagc"+A("fate")+"mmcmce"+A("stick")+"rne"+A("thorn")+"y"+A("photo")+A("hurt")+"d"+A("shell")+"vfcaxgab";
 
 function Org(g){this.g=g;this.face=rnd(8);this.world=null;this.i=-1;this.uid=++Org.n;
@@ -181,7 +187,7 @@ Org.prototype.step=function(ev){const h=this.h,R=this.R,W=this.world;let adv=tru
   // light: BX = light units this cell gets this update (less when shaded). rest: end this cell's turn now (saves instruction costs).
   // bud: break every bond of this cell and give it a new body id, so its stuck children grow a new body around it.
   case 53:{const r=this.modReg(1);R[r]=this.lit0|0;break}
-  case 54:{this.resting=true;break}
+  case 54:{this.resting=true;this.rested=true;if(W)this.restU=W.update;break}
   case 55:{if(W)W.bud(this);break}
   case 49:{if(W)W.unbond(this);break}
   case 50:{const r=this.modReg(1);let b=this.bonds,n=0;while(b){n+=b&1;b>>=1}R[r]=n;break}
@@ -205,9 +211,10 @@ World.prototype.faced=function(o){const j=this.facedIndex(o);return j<0?null:thi
 // If the body runs out, the cell starves (it dies at the end of the instruction). An unpaid cost stays as debt; it is never forgiven.
 World.prototype.spend=function(o,x){o.debt+=x;if(o.debt>=1){const n=Math.min(Math.floor(o.debt),o.c);o.debt-=n;o.c-=n;this.F[o.i]+=n}};
 // photo: one free carbon in the cell + one light unit -> one body carbon. Fails if the cell is an animal, has no light left,
-// has no free carbon, or is full. Each shell point blocks SHBLK of the light (the light unit is spent, the step fails).
+// has no free carbon, or is full. Each shell point blocks SHBLK of the light and each thorn THBLK (the light unit is spent,
+// the step fails), so a defended cell is a poorer leaf.
 World.prototype.photo=function(o){const i=o.i;if(o.diet===2||o.lit<=0||this.F[i]<=0||o.c>=P.CMAX)return false;
-  if(o.arm>0&&Math.random()>=Math.pow(1-P.SHBLK,o.arm)){o.lit--;return false}
+  if((o.arm>0||o.thorn>0)&&Math.random()>=Math.pow(1-P.SHBLK,o.arm)*Math.pow(1-P.THBLK,o.thorn)){o.lit--;return false}
   o.lit--;this.F[i]--;o.c++;o.cP++;o.diet=1;return true};
 // bite: living organisms only, never a cell bonded to the biter. Costs EBITE per try. Plants (cells that ever photosynthesized) can't bite. There is no lock
 // and key: a bite always lands unless a defense stops it. The target is marked hurt, and each of its thorns costs the biter THIT. A shell point absorbs the bite. Otherwise the
@@ -247,11 +254,16 @@ World.prototype.bodies=function(){const G=this.grid,N=this.N,lab=new Float64Arra
     while(st.length){const a=st.pop();mem.push(a);const oa=G[a];if(oa.uid<mn)mn=oa.uid;for(let d=0;d<8;d++)if(oa.bonds>>d&1){const k=this.cell(a,d);if(k>=0&&G[k]&&!seen[k]){seen[k]=1;st.push(k)}}}
     if(mem.length>1){nb++;cells+=mem.length;sizes.push(mem.length);if(mem.length>big)big=mem.length;for(const a of mem)lab[a]=mn}}
   return {lab,nb,cells,big,avg:mean(sizes)}};
-World.prototype.look=function(o){const j=this.facedIndex(o);if(j<0)return 3;if(this.grid[j])return 1;return 0};
+// look: 0 empty, 1 plant, 2 animal, 3 undecided (no diet yet), 4 wall, 5 a cell of its own body (bonded to it).
+World.prototype.look=function(o){const j=this.facedIndex(o);if(j<0)return 4;const q=this.grid[j];if(!q)return 0;if(o.bonds>>o.face&1)return 5;return q.diet===1?1:q.diet===2?2:3};
 World.prototype.kin=function(o){const j=this.facedIndex(o),q=j<0?null:this.grid[j];if(!q)return -1;return Math.round(100*jac(o.kmers(),q.kmers()))};
 
 // Death: all body carbon goes back to free carbon in the cell.
 // bud: cut all bonds and start a new body id, so this cell's stuck children found a new body instead of rejoining the old one.
+// Light gradient: full light LIGHT*1.5 at the left edge, falling to LIGHT*0.5 at the right edge (at least 1).
+World.prototype.lightAt=function(i){const x=i%this.W;return Math.max(1,Math.round(P.LIGHT*(1.5-x/Math.max(1,this.W-1))))};
+// Cell type, for the specialization meter: diet x (has thorns) x (has a shell) x (rested in the last 10 updates).
+World.prototype.ctype=function(o){return o.diet*8+(o.thorn>0?4:0)+(o.arm>0?2:0)+(o.restU!=null&&this.update-o.restU<=10?1:0)};
 World.prototype.bud=function(o){this.unbondAll(o);o.bid=o.uid};
 World.prototype.die=function(o,why){if(o.dead)return;this.unbondAll(o);o.dead=true;this.grid[o.i]=null;this.F[o.i]+=o.c;o.c=0;this.deaths[why]++};
 
@@ -296,11 +308,12 @@ World.prototype.step=function(){const G=this.grid,u=this.update;
     // Shading: every SHADE living neighbours take one light unit away, down to 1. Cells bonded to it don't count (BSHADE 0):
     // a body arranges its cells so they don't shade each other.
     let nb=0;if(P.SHADE>0)for(let d=0;d<8;d++){const k=this.cell(o.i,d);if(k>=0&&G[k]&&(P.BSHADE||!(o.bonds>>d&1)))nb++}
-    o.lit=P.SHADE>0?Math.max(1,P.LIGHT-Math.floor(nb/P.SHADE)):P.LIGHT;o.lit0=o.lit;o.life++;
+    const L0=P.GRAD?this.lightAt(o.i):P.LIGHT;o.lit=P.SHADE>0?Math.max(1,L0-Math.floor(nb/P.SHADE)):L0;o.lit0=o.lit;o.life++;
     if(o.life>P.LIFE){this.die(o,'age');continue}
-    this.spend(o,P.UPK+P.UPKQ*(o.arm*o.arm+o.thorn*o.thorn)+P.UPKB*pc8(o.bonds));
+    const rested=o.rested;o.rested=false;
+    this.spend(o,(P.UPK+P.UPKQ*(o.arm*o.arm+o.thorn*o.thorn)+P.UPKB*pc8(o.bonds))*(rested?P.RESTF:1));
     if(o.c<=0){this.die(o,'starved');continue}
-    if(o.pend)this.place2(o);
+    if(o.pend&&!rested)this.place2(o);
     for(let s=0;s<P.SLICE;s++){o.debt+=P.EINST;if(o.debt>=1)this.spend(o,0);if(o.c<=0||o.dead)break;const g=o.step(null);if(g)this.birth(o,g);if(o.resting){o.resting=false;break}}
     if(!o.dead&&o.c<=0)this.die(o,'starved')}
   this.share();this.diffuse(this.F);this.update++;
@@ -327,10 +340,15 @@ World.prototype.stats=function(){let n=0,pl=0,an=0,un=0,sh=0,th=0,kmax=0;const L
   for(let i=0;i<this.N;i++){const o=this.grid[i];if(!o)continue;n++;if(o.arm>0)sh++;if(o.thorn>0)th++;L.push(o.g.length);M.push(o.mu);
     if(o.cxK){K.push(o.cxK);U.push(o.cxU);if(o.cxK>kmax)kmax=o.cxK}
     if(o.diet===1)pl++;else if(o.diet===2)an++;else un++}
-  const t=this.totals(),bd=this._bd=this.bodies();return {update:this.update,bodies:bd.nb,inBodies:bd.cells,bigBody:bd.big,avgBody:bd.avg,n,shelled:sh,thorny:th,plants:pl,animals:an,undecided:un,
+  const t=this.totals(),bd=this._bd=this.bodies();
+  // Specialization meter: distinct cell types in each body (bodies of 2+ cells). best: the top bodies of this moment.
+  const per=new Map();for(let i=0;i<this.N;i++){const L=bd.lab[i];if(!L)continue;const o=this.grid[i];let b=per.get(L);if(!b){b={ty:new Set(),n:0,g:o.g};per.set(L,b)}b.ty.add(this.ctype(o));b.n++}
+  const TY=[];let tmax=0;const best=[];for(const b of per.values()){TY.push(b.ty.size);if(b.ty.size>tmax)tmax=b.ty.size;best.push({types:b.ty.size,size:b.n,g:b.g})}
+  best.sort((a,b)=>b.types-a.types||b.size-a.size);best.length=Math.min(best.length,8);
+  return {avgTypes:mean(TY),maxTypes:tmax,best,update:this.update,bodies:bd.nb,inBodies:bd.cells,bigBody:bd.big,avgBody:bd.avg,n,shelled:sh,thorny:th,plants:pl,animals:an,undecided:un,
     avgLen:mean(L),avgMu:mean(M),cxK:mean(K),cxKmax:kmax,cxU:mean(U),...t,births:this.births,aborts:this.aborts,deaths:{...this.deaths}}};
 
-return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_PREDK,ANC_BODY};
+return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_PREDK,ANC_BODY,ANC_LEAF};
 })();
 
 
@@ -346,7 +364,7 @@ return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_PR
 <div id="mode"><button aria-pressed="true" data-m="lin">Lineage</button><button aria-pressed="false" data-m="diet">Diet</button><button aria-pressed="false" data-m="body">Bodies</button><button aria-pressed="false" data-m="cx">Complexity</button><button aria-pressed="false" data-m="c">Body carbon</button><button aria-pressed="false" data-m="df">Defense</button><button aria-pressed="false" data-m="free">Free carbon</button></div>
 </div>
 <div class="menu" id="mStats" hidden><div class="stats"><div class="stat"><b id="sPl">–</b><span>plants</span></div><div class="stat"><b id="sAn">–</b><span>animals</span></div><div class="stat"><b id="sFr">–</b><span>carbon that is free</span></div><div class="stat"><b id="sK">–</b><span>average instructions used</span></div>
-<div class="stat"><b id="sBn">–</b><span>bodies</span></div><div class="stat"><b id="sBc">–</b><span>average body size</span></div><div class="stat"><b id="sL">–</b><span>average genome length</span></div></div></div>
+<div class="stat"><b id="sTy">–</b><span>average cell types per body</span></div><div class="stat"><b id="sBn">–</b><span>bodies</span></div><div class="stat"><b id="sBc">–</b><span>average body size</span></div><div class="stat"><b id="sL">–</b><span>average genome length</span></div></div></div>
 <div class="menu" id="mRel" hidden><button id="seedP">20 predators</button><button id="seedB">20 body plants</button></div>
 </div>
 <p class="sub sx" id="modeNote" hidden></p>
@@ -361,6 +379,7 @@ return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_PR
 <div class="tape" id="oTape"></div>
 <p class="tapinfo" id="tapInfo">Tap any letter to see what it does.</p>
 <div class="row" style="margin-top:8px"><button id="oRef">Refresh</button><button id="oSave">Save</button><button id="oNew">New dish from this</button></div><p class="sub sx" id="oMsg" style="margin-top:6px"></p>
+<h2>Best bodies so far</h2><p class="sub sx">The bodies with the most cell types in this dish, then the biggest. One entry per genome.</p><div id="bestL"><p class="sub sx">None yet.</p></div>
 </section>
 
 <section id="t-graphs" hidden>
@@ -370,13 +389,15 @@ return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_PR
 <h2>Where the carbon is</h2><div class="legend" id="lgC"></div><canvas id="gC" style="height:180px"></canvas>
 <h2>Number of bodies</h2><canvas id="gBn" style="height:150px"></canvas>
 <h2>Average body size (cells)</h2><canvas id="gMc" style="height:160px"></canvas>
+<h2>Cell types per body</h2><p class="sub sx">A cell's type: plant, animal or undecided, with or without thorns, with or without a shell, resting or not. More types in one body means more specialized cells.</p><div class="legend" id="lgTy"></div><canvas id="gTy" style="height:160px"></canvas>
 <h2>Defenses</h2><div class="legend" id="lgD"></div><canvas id="gDef" style="height:160px"></canvas>
 <h2>Average mutation rate (%)</h2><canvas id="gMu" style="height:150px"></canvas>
 </section>
 
 <section id="t-set" hidden>
 <h2>Predation</h2><p class="sub sx">Off: bite does nothing, so nothing can eat anything.</p><div class="seg" data-p="PRED"><button data-v="0">Off</button><button data-v="1">On</button></div>
-<h2>Light</h2><p class="sub sx">Photosynthesis steps a cell gets per update, before shading.</p><div class="seg" data-p="LIGHT"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="6">6</button></div>
+<h2>Light</h2><p class="sub sx">Photosynthesis steps a cell gets per update, before shading. With the gradient on, this is the light in the middle column.</p><div class="seg" data-p="LIGHT"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="6">6</button></div>
+<h2>Light gradient</h2><p class="sub sx">On: light is brightest on the left (1.5× the setting) and dimmest on the right (0.5×), so different parts of the dish favor different ways of living.</p><div class="seg" data-p="GRAD"><button data-v="0">Off</button><button data-v="1">On</button></div>
 <h2>Mutation rate</h2><p class="sub sx">Chance each copied letter comes out random. Evolving: each lineage carries its own rate, and a child's rate is its parent's times about ±20%. The rate you pick is where a new dish starts.</p><div class="seg" data-p="MUEVO" style="margin-bottom:6px"><button data-v="0">Fixed</button><button data-v="1">Evolving</button></div><div class="seg" data-p="MU"><button data-v="0.0025">0.25%</button><button data-v="0.0075">0.75%</button><button data-v="0.02">2%</button></div>
 <h2>Lineage color drift</h2><p class="sub sx">How far a child's color moves from its parent's each time its genome mutates. Low: big families keep one color. High: colors split apart fast, so separate lineages are easier to tell apart.</p><div class="seg" data-p="HSTEP"><button data-v="4">Low</button><button data-v="14">Normal</button><button data-v="30">High</button><button data-v="60">Very high</button></div>
 <h2>First organism (new dish)</h2><select id="first"></select><p class="sub sx" style="margin-top:6px">Save organisms from the Organism tab to add them here.</p><div class="row"><button id="clrSaved">Clear saved organisms</button></div>
@@ -398,8 +419,16 @@ return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_PR
 <p>A new cell has no diet. Its first <span class="mono">photo</span> that works makes it a plant for life; its first <span class="mono">bite</span> that lands makes it an animal for life. A plant can't bite, and an animal can't photosynthesize. So no cell is an omnivore. A genome can still hold both instructions, and a body can hold both kinds of cell: for example, edge cells that photosynthesize and inner cells that bite. Bonds share carbon between them.</p>
 <h2>Kin</h2>
 <p><b>if-other</b> and <b>kin</b> compare genomes. Two genomes count as kin when at least 65% of their 3-letter pieces match. A clone and a one-step mutant are kin; a plant and the starter predator are not.</p>
-<h2>Light and rest</h2>
-<p><b>light</b> reads how much light the cell gets this update: less when crowded. <b>rest</b> ends a cell's turn early, so it runs fewer instructions and burns less carbon.</p>
+<h2>Light</h2>
+<p>With the light gradient on (Settings), light is brightest on the left edge and dimmest on the right. Crowding then takes light away: every 3 living neighbors not bonded to a cell take one step away, down to 1. <b>light</b> reads how much light the cell gets this update.</p>
+<h2>Jobs trade off</h2>
+<p>A cell can't be good at everything, so bodies do better when their cells split the work.</p>
+<table><tr><td><b>shell, thorn</b></td><td>Each shell point and each thorn blocks 20% of the cell's light, so a well-defended cell is a poor leaf.</td></tr>
+<tr><td><b>rest</b></td><td>Ends the cell's turn early (fewer instructions, less carbon burned). On its next update the cell pays half upkeep, but it can't place a child.</td></tr>
+<tr><td><b>diet</b></td><td>A cell is a plant or an animal for life, never both.</td></tr></table>
+<p>So a body with leaf cells in the light, thorny cells on its edge and resting cells inside can beat a body of cells that each try to do everything.</p>
+<h2>Senses</h2>
+<p><b>look</b> reads the cell in front: 0 empty, 1 plant, 2 animal, 3 undecided (no diet yet), 4 wall, 5 a cell of its own body. <b>if-other</b> runs the next instruction only for a non-relative. <b>hurt</b> says whether the cell was just bitten, <b>nbond</b> how many bonds it has, <b>fate</b> the number its parent gave it, <b>soil</b> how much free carbon is around.</p>
 <h2>No caps</h2>
 <p>Shells and thorns have no limit. Each point costs more upkeep than the last (0.1 × points² per update), so how far a trait grows depends on how much it pays. Each shell point absorbs one bite and blocks 20% of the cell's light.</p>
 <h2>Bodies</h2>
@@ -421,9 +450,14 @@ return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_PR
 <p>When an organism finishes copying itself, it holds the finished child until a neighbor cell is empty. It checks at the start of each turn and right after it kills something. The child goes to the cell the parent faces if that one is empty, else a random empty neighbor. It takes half its parent's body carbon, and starts with no diet. A parent needs at least 6 carbon to give birth. If the parent finishes a second copy before placing the first, the first is lost.</p><p>The dish is 100 by 100 (or 200 by 200, in Settings) and its edges are walls. Botched births are always on: an organism can split after copying only half of itself, which usually makes a broken child.</p>
 <h2>Complexity meter</h2>
 <p>Each time a cell divides, it records two numbers about the copy cycle that just ended: how many genome letters it used (ran, or read as a label), and how many different instructions those letters are. Junk DNA that never runs counts for nothing. A newborn shows nothing until it divides once. See the Complexity view and the two complexity graphs.</p>
+<h2>Cell types per body</h2>
+<p>A cell's type combines four things: plant, animal or undecided; thorns or not; shell or not; rested in the last 10 updates or not. The meter counts how many types each body holds. A body of identical cells has 1; a body with leaves, thorny edge cells and resting inner cells has 3 or more. See the graph, the Stats menu, and <b>Best bodies so far</b> on the Organism tab, which keeps the most varied bodies of the dish so you can save them.</p>
 <h2>The starters</h2>
 <p>Plant: <span class="mono">wycagcyBvfcaxgab</span>. It runs photo, then copies.</p>
 <p>Predator: <span class="mono">wycagcySCzvfcaxgab</span>. It stays put: <b>if-other</b> checks that the cell ahead holds a non-relative, then it bites, then turns. So it doesn't eat its own family. It spreads by having children into the cells its kills free up, so predators move through the dish as fronts. Evolution can keep the kin check, change it, or lose it. Predators first arrive at update 300. If they ever die out, a new group arrives within 200 updates.</p>
+<h2>The leaf-and-mouth body</h2>
+<p class="mono">wycagcOSCzSCvxPcyySCzSNzBaxggcySCab</p>
+<p>Evolved in one of your dishes. While a cell has room, it copies itself, sticks every child to the body, and bites the cell in front if it's a stranger. When it gets crowded, its program falls through to photo. Because a cell's first photo or bite fixes its diet for life, cells on a border with strangers become mouths and crowded inner cells become leaves. Same DNA, different jobs, set by where the cell sits. Pick it under Settings → First organism.</p>
 <h2>The body plant</h2>
 <p class="mono">wycagcRmmcmceOrneMyBIdHvfcaxgab</p>
 <p>A hand-written multicellular plant. Each cell's fate is its depth: how many generations it is from the founder of its body. Cells at depth 0 to 2 run stick, so their children join the body one level deeper. Cells at depth 3 form the rim: they grow a thorn, and they do not stick, so their children are born free and found new bodies next door. Every cell photosynthesizes, and builds a shell only right after it is bitten, paid for with carbon shared from the rest of the body. Pick it under Settings → First organism, or drop 20 into a running dish.</p>
@@ -433,23 +467,26 @@ return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_PR
 </main>
 <div class="dock"><div><button id="play">Pause</button><button id="step" hidden>Step</button><span id="dU" class="mono">update 0</span><button class="reset" id="reset">New dish</button></div></div>
 <script>
-function runner(NT,send){let w=null,run=false,ep=0,t=0;const P=NT.P;
+function runner(NT,send){let w=null,run=false,ep=0,t=0,BEST=[];const P=NT.P;
+ // Best bodies of the whole run: most cell types, then biggest; one entry per genome, at most 8.
+ function ST(){const s=w.stats();for(const b of s.best){if(b.types<2)continue;const k=BEST.find(x=>x.g===b.g);if(k){if(b.types>k.types||(b.types===k.types&&b.size>k.size)){k.types=b.types;k.size=b.size;k.u=s.update}}else BEST.push({...b,u:s.update})}
+  BEST.sort((a,b)=>b.types-a.types||b.size-a.size);BEST.length=Math.min(BEST.length,8);s.bestAll=BEST;delete s.best;return s}
  function snap(){const N=w.N,bd=new Uint8Array(N),bl=new Uint32Array(N),fr=new Uint8Array(N),df=new Uint8Array(N),k=new Uint8Array(N),hu=new Uint16Array(N),ph=new Uint16Array(N),di=new Uint8Array(N),c=new Uint8Array(N),cx=new Uint8Array(N),bk=new Uint32Array(N),B=w._bd||w.bodies();
   for(let i=0;i<N;i++){bk[i]=B.lab[i]%4294967295;const o=w.grid[i];fr[i]=Math.min(255,w.F[i]);if(o){k[i]=1;hu[i]=Math.round(o.hue);ph[i]=Math.round(o.phi);di[i]=o.diet;c[i]=Math.min(255,o.c);cx[i]=Math.min(255,o.cxK);df[i]=Math.min(6,o.arm+o.thorn);bd[i]=o.bonds;bl[i]=o.bonds?o.bid%4294967295:0}}
   return {W:w.W,H:w.H,bd,bl,bk,fr,k,hu,ph,di,c,cx,df}}
- function loop(){t=0;if(!run||!w)return;const t0=Date.now();do{w.step()}while(Date.now()-t0<send.budget);const st=w.stats();send({ep,type:'tick',st,snap:snap()});t=setTimeout(loop,send.gap)}
- return m=>{if(m.cmd==='init'){ep=m.ep;Object.assign(P,m.p);w=new NT.World(m.W,m.H,m.anc);send({ep,type:'tick',st:w.stats(),snap:snap()})}
+ function loop(){t=0;if(!run||!w)return;const t0=Date.now();do{w.step()}while(Date.now()-t0<send.budget);const st=ST();send({ep,type:'tick',st,snap:snap()});t=setTimeout(loop,send.gap)}
+ return m=>{if(m.cmd==='init'){ep=m.ep;Object.assign(P,m.p);w=new NT.World(m.W,m.H,m.anc);BEST=[];send({ep,type:'tick',st:ST(),snap:snap()})}
   else if(m.cmd==='set')Object.assign(P,m.p);
   else if(m.cmd==='run'){run=true;if(!t)loop()}else if(m.cmd==='pause')run=false;
-  else if(m.cmd==='step'&&w&&!run){w.step();send({ep,type:'tick',st:w.stats(),snap:snap()})}
-  else if(m.cmd==='body'&&w){w.drop(NT.ANC_BODY,20);send({ep,type:'tick',st:w.stats(),snap:snap()})}
-  else if(m.cmd==='pred'&&w){w.drop(P.PKIN?NT.ANC_PREDK:NT.ANC_PRED,20);send({ep,type:'tick',st:w.stats(),snap:snap()})}
+  else if(m.cmd==='step'&&w&&!run){w.step();send({ep,type:'tick',st:ST(),snap:snap()})}
+  else if(m.cmd==='body'&&w){w.drop(NT.ANC_BODY,20);send({ep,type:'tick',st:ST(),snap:snap()})}
+  else if(m.cmd==='pred'&&w){w.drop(P.PKIN?NT.ANC_PREDK:NT.ANC_PRED,20);send({ep,type:'tick',st:ST(),snap:snap()})}
   else if(m.cmd==='get'){const o=w&&w.grid[m.i];let bsz=0;if(o&&o.bonds){const B=w.bodies(),L=B.lab[m.i];for(let k=0;k<w.N;k++)if(B.lab[k]===L)bsz++}
    send({ep,type:'org',i:m.i,o:o?{bsz,bonds:o.bonds,fate:o.fate,g:o.g,c:o.c,life:o.life,mu:o.mu,cP:o.cP,cB:o.cB,kids:o.kids,hue:o.hue,phi:o.phi,diet:o.diet,arm:o.arm,thorn:o.thorn,lit:o.lit0|0,cxK:o.cxK,cxU:o.cxU}:null,F:w?w.F[m.i]:0})}}}
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],NT=NATURE,P=NT.P;
 const DESC=["nop: does nothing; changes the instruction before it, or is part of a label","nop: modifier, or part of a label","nop: modifier, or part of a label","if BX ≠ CX, run next; else skip it","if BX < CX, run next; else skip it","if the last copied letters match the label's complement, run next; else skip","move the instruction pointer (or modified head) to the flow head","move a head forward by CX","copy a head's position into CX","set the flow head to the position in CX","shift BX right (halve)","shift BX left (double)","BX + 1","BX − 1","push BX onto the stack","pop the stack into BX","switch stacks","swap BX and CX","BX = BX + CX","BX = BX − CX","BX = NAND(BX, CX)","copy the rest of the genome from read head to write head in one step (mutations happen here, letter by letter)","allocate space for the child","split off the child if enough was copied and a neighbor cell is free","find the label's complement ahead; put the flow head after it","turn to face the next neighbor clockwise","turn to face the next neighbor counter-clockwise",
- "photosynthesize once: 1 free carbon in the cell + light → 1 body carbon; the first one that works makes this cell a plant for life","(removed)","take up to 4 carbon from the faced organism (keep 75%); if already full, kill it instead; the first bite that lands makes this cell an animal for life","step into the faced cell if it's empty","BX = what the faced cell holds: 0 empty, 1 organism, 3 wall","BX = genome similarity (0–100) to the faced organism, or −1","BX = own body carbon, CX = diet (0 not yet, 1 plant, 2 animal)","BX = free carbon in this cell, CX = free carbon in the faced cell (−1 for a wall)","take up to 4 carbon from the faced corpse","spend 2 carbon on one shell point; each point absorbs one bite and blocks 20% of light","give 2 energy to the faced organism","BX = 1 if it was bitten in the last 5 updates, else 0","put BX into the faced organism's inbox","BX = the oldest number in its inbox (0 if empty)","spend 2 of its own carbon to give the faced cell one shell point; works only on a cell bonded to this one","spend 2 carbon on one thorn; each thorn costs a biter 2 carbon per bite","the next child lands 2 to 3 cells ahead instead of next door","spend energy on one jaw point; each adds one unit of bite power (breaks one more shell point)","spend energy on one leg point; each lets move go one more cell","(removed)","(removed)","the next child is born bonded to its parent","break the bond with the faced cell","BX = how many bonds this cell has","BX = this cell's fate: the number its parent passed it when it was born stuck (0 otherwise)","run the next instruction only if the faced cell holds an organism that is not kin (genome under 65% similar); else skip it","BX = light this cell gets this update (less when crowded)","end this cell's turn now; it runs no more instructions this update, so it burns less carbon","cut every bond of this cell and start a new body: its stuck children grow a new body around it","(removed)"];
+ "photosynthesize once: 1 free carbon in the cell + light → 1 body carbon; the first one that works makes this cell a plant for life","(removed)","take up to 4 carbon from the faced organism (keep 75%); if already full, kill it instead; the first bite that lands makes this cell an animal for life","step into the faced cell if it's empty","BX = what the faced cell holds: 0 empty, 1 plant, 2 animal, 3 undecided, 4 wall, 5 a cell of its own body","BX = genome similarity (0–100) to the faced organism, or −1","BX = own body carbon, CX = diet (0 not yet, 1 plant, 2 animal)","BX = free carbon in this cell, CX = free carbon in the faced cell (−1 for a wall)","take up to 4 carbon from the faced corpse","spend 2 carbon on one shell point; each point absorbs one bite and blocks 20% of light","give 2 energy to the faced organism","BX = 1 if it was bitten in the last 5 updates, else 0","put BX into the faced organism's inbox","BX = the oldest number in its inbox (0 if empty)","spend 2 of its own carbon to give the faced cell one shell point; works only on a cell bonded to this one","spend 2 carbon on one thorn; each thorn costs a biter 2 carbon per bite","the next child lands 2 to 3 cells ahead instead of next door","spend energy on one jaw point; each adds one unit of bite power (breaks one more shell point)","spend energy on one leg point; each lets move go one more cell","(removed)","(removed)","the next child is born bonded to its parent","break the bond with the faced cell","BX = how many bonds this cell has","BX = this cell's fate: the number its parent passed it when it was born stuck (0 otherwise)","run the next instruction only if the faced cell holds an organism that is not kin (genome under 65% similar); else skip it","BX = light this cell gets this update (less when crowded)","end this cell's turn now; it runs no more instructions this update, so it burns less carbon","cut every bond of this cell and start a new body: its stuck children grow a new body around it","(removed)"];
 // DESC is in the order of NT.ALL (every instruction the CPU knows); DS(c) looks up the description for opcode c.
 const DS=c=>DESC[NT.ALL.indexOf(NT.NAMES[c])];
 const ROLE=c=>c>=NT.OP.photo?4:c<3?0:'vwxyfg'.includes(NT.LET[c])?1:'dehij'.includes(NT.LET[c])?3:2;
@@ -457,7 +494,7 @@ let ep=0,send=()=>{},worker=null,fb=false,got=false,snap=null,mode='lin',running
 const WIN=20000;
 function onData(d){if(d.ep!==ep)return;got=true;
   if(d.type==='tick'){snap=d.snap;GW=snap.W;const s=d.st;stats(s);drawDish();
-    hist.push({u:s.update,n:s.n,pl:s.plants,an:s.animals,un:s.undecided,cfree:s.free,clive:s.live,bc:s.avgBody||0,bn:s.bodies,sh:s.shelled,th:s.thorny,len:s.avgLen,cu:s.cxU,ck:s.cxK,ckx:s.cxKmax,mu:s.avgMu*100});
+    hist.push({ty:s.avgTypes,tyx:s.maxTypes,u:s.update,n:s.n,pl:s.plants,an:s.animals,un:s.undecided,cfree:s.free,clive:s.live,bc:s.avgBody||0,bn:s.bodies,sh:s.shelled,th:s.thorny,len:s.avgLen,cu:s.cxU,ck:s.cxK,ckx:s.cxKmax,mu:s.avgMu*100});
     hist=hist.filter(q=>q.u>s.update-WIN);if(hist.length>600){const h2=[];for(let i=0;i<hist.length;i+=2)h2.push(hist[i]);hist=h2}
     if(tab==='graphs')drawGraphs()}
   else if(d.type==='org')showOrg(d)}
@@ -465,7 +502,7 @@ function fallback(){if(fb)return;fb=true;if(worker)worker.terminate();send=runne
 function startWorker(){try{const src=$('#eng').textContent+'\n'+runner.toString()+'\nconst h=runner(NATURE,Object.assign(d=>postMessage(d),{budget:110,gap:0}));onmessage=e=>h(e.data);';
  worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));worker.onmessage=e=>onData(e.data);worker.onerror=()=>fallback();send=m=>worker.postMessage(m)}catch(e){fallback()}}
 const S={};
-function params(){return {PRED:P.PRED,LIGHT:P.LIGHT,MU:P.MU,MUEVO:P.MUEVO,HSTEP:P.HSTEP}}
+function params(){return {PRED:P.PRED,LIGHT:P.LIGHT,MU:P.MU,MUEVO:P.MUEVO,HSTEP:P.HSTEP,GRAD:P.GRAD}}
 function init(){ep++;got=false;snap=null;hist=[];pickI=-1;send({cmd:'init',ep,W:P.WIDE?200:100,H:P.WIDE?200:100,anc:firstGenome(),p:params()});if(running)send({cmd:'run'});setTimeout(()=>{if(!got&&!fb)fallback()},4000);drawDish()}
 /* colors */
 function oklch(L,C,H){const h=H*Math.PI/180,a=C*Math.cos(h),b=C*Math.sin(h),l=(L+0.3963377774*a+0.2158037573*b)**3,m=(L-0.1055613458*a-0.0638541728*b)**3,s=(L-0.0894841775*a-1.2914855480*b)**3;
@@ -509,7 +546,7 @@ function drawDish(){const cv=$('#dish'),AW=snap?snap.W:(P.WIDE?200:100),AH=snap?
   ox.putImageData(img,0,0);x.imageSmoothingEnabled=false;x.drawImage(off,0,0,cv.width,cv.height);
   if(pickI>=0&&mode!=='free'){const cs=cv.width/W;x.strokeStyle=css('--ink');x.lineWidth=2*dpr;x.strokeRect((pickI%W)*cs-1,Math.floor(pickI/W)*cs-1,cs+2,cs+2)}}
 const fmt=n=>n>=10000?(n/1000).toFixed(1)+'K':String(n);
-function stats(s){$('#sPl').textContent=fmt(s.plants);$('#sAn').textContent=fmt(s.animals);$('#sK').textContent=s.cxK?(Math.round(s.cxK*10)/10):'–';
+function stats(s){$('#sTy').textContent=s.bodies?(Math.round(s.avgTypes*10)/10):'–';bestList(s.bestAll||[]);$('#sPl').textContent=fmt(s.plants);$('#sAn').textContent=fmt(s.animals);$('#sK').textContent=s.cxK?(Math.round(s.cxK*10)/10):'–';
   $('#sFr').textContent=Math.round(100*s.free/Math.max(1,s.C))+'%';$('#sBn').textContent=fmt(s.bodies);$('#sBc').textContent=s.bodies?(Math.round(s.avgBody*10)/10):'–';$('#sL').textContent=Math.round(s.avgLen*10)/10;$('#dU').textContent='update '+s.update.toLocaleString()}
 /* graphs, grid on */
 function cvs(id){const c=$(id),w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio||1;c.width=w*d;c.height=h*d;const x=c.getContext('2d');x.scale(d,d);return [x,w,h]}
@@ -526,8 +563,8 @@ function chart(id,series,opt){opt=opt||{};const [x,w,h]=cvs(id),l=46,t=8,b=22,pw
   else for(const s of series){x.strokeStyle=s.c;x.lineWidth=2;x.beginPath();hist.forEach((q,i)=>{i?x.lineTo(X(q),Y(q[s.k])):x.moveTo(X(q),Y(q[s.k]))});x.stroke()}}
 const SP=[{k:'pl',c:'#2e9e45',n:'plants'},{k:'an',c:'#d8452f',n:'animals'},{k:'un',c:'#9aa3a3',n:'not yet'}],SC=[{k:'cfree',c:'#9a6b3a',n:'free'},{k:'clive',c:'#2e9e45',n:'in living bodies'}];
 const leg=(id,s)=>$(id).innerHTML=s.map(z=>`<span><i style="background:${z.c}"></i>${z.n}</span>`).join('');leg('#lgPop',SP);leg('#lgC',SC);const SD=[{k:'sh',c:'#8f5bdb',n:'with a shell'},{k:'th',c:'#2e9e45',n:'with thorns'}];leg('#lgD',SD);
-const SK=[{k:'ck',c:'#2b7a8c',n:'average'},{k:'ckx',c:'#d9468f',n:'most in any cell'}];leg('#lgK',SK);const SU=[{k:'len',c:'#8f5bdb',n:'average genome length'},{k:'cu',c:'#2b7a8c',n:'average letters used'}];leg('#lgU',SU);const SBN=[{k:'bn',c:'#2b7a8c',n:'bodies'}];
-function drawGraphs(){chart('#gPop',SP);chart('#gK',SK);chart('#gU',SU);chart('#gC',SC,{stack:1});chart('#gDef',SD);chart('#gMc',[{k:'bc',c:'#2b7a8c'}]);chart('#gBn',SBN);chart('#gMu',[{k:'mu',c:css('--ink')}])}
+const STY=[{k:'ty',c:'#2b7a8c',n:'average'},{k:'tyx',c:'#d9468f',n:'most in any body'}];leg('#lgTy',STY);const SK=[{k:'ck',c:'#2b7a8c',n:'average'},{k:'ckx',c:'#d9468f',n:'most in any cell'}];leg('#lgK',SK);const SU=[{k:'len',c:'#8f5bdb',n:'average genome length'},{k:'cu',c:'#2b7a8c',n:'average letters used'}];leg('#lgU',SU);const SBN=[{k:'bn',c:'#2b7a8c',n:'bodies'}];
+function drawGraphs(){chart('#gTy',STY);chart('#gPop',SP);chart('#gK',SK);chart('#gU',SU);chart('#gC',SC,{stack:1});chart('#gDef',SD);chart('#gMc',[{k:'bc',c:'#2b7a8c'}]);chart('#gBn',SBN);chart('#gMu',[{k:'mu',c:css('--ink')}])}
 /* organism */
 function showOrg(d){const o=d.o,i=d.i,W=GW;curOrg=o;$('#oMsg').textContent='';$('#oT').textContent=o?`Organism at row ${Math.floor(i/W)+1}, column ${i%W+1}`:`Cell at row ${Math.floor(i/W)+1}, column ${i%W+1}`;
   if(!o){$('#oSum').textContent=`Empty. Free carbon here: ${d.F}.`;$('#oKV').innerHTML='';$('#oTape').innerHTML='';return}
@@ -540,12 +577,18 @@ $('#oTape').addEventListener('click',e=>{const t=e.target.closest('i');if(!t)ret
 // Saved organisms: kept in this browser (localStorage) when it allows; otherwise only for this visit.
 let curOrg=null,saved=[];try{saved=JSON.parse(localStorage.getItem('nature.saved2')||'[]')}catch(e){saved=[]}
 const store=()=>{try{localStorage.setItem('nature.saved2',JSON.stringify(saved))}catch(e){}};
-const STARTERS=[['plant','Plant',()=>NT.ANC_PLANT],['body','Body plant',()=>NT.ANC_BODY]];
+const STARTERS=[['plant','Plant',()=>NT.ANC_PLANT],['body','Body plant',()=>NT.ANC_BODY],['leaf','Leaf-and-mouth body',()=>NT.ANC_LEAF]];
 function fillFirst(sel){const f=$('#first');const v=sel||f.value||'plant';
   f.innerHTML=STARTERS.map(([k,n])=>`<option value="${k}">${n}</option>`).join('')+saved.map((x,j)=>`<option value="s${j}">${x.name.replace(/[<&]/g,'')}</option>`).join('');f.value=v;if(f.value!==v)f.value='plant'}
 function firstGenome(){const v=$('#first').value||'plant';if(v[0]==='s'){const x=saved[+v.slice(1)];if(x)return x.g}const st=STARTERS.find(z=>z[0]===v);return st?st[2]():NT.ANC_PLANT}
 function saveCur(){if(!curOrg)return -1;const dt=['new','plant','animal'][curOrg.diet];
   let j=saved.findIndex(x=>x.g===curOrg.g);if(j<0){saved.push({name:`Saved ${saved.length+1}: ${dt}, ${curOrg.g.length} letters${curOrg.bonds?', in a body':''}`,g:curOrg.g});j=saved.length-1;store()}fillFirst();return j}
+// Best bodies list (Organism tab). Re-rendered only when it changes.
+let bestKey='',bestNow=[];function bestList(L){const k=L.map(b=>b.g+b.types+'/'+b.size).join('|');if(k===bestKey)return;bestKey=k;bestNow=L;
+  $('#bestL').innerHTML=L.length?L.map((b,j)=>`<div class="row" style="justify-content:space-between;align-items:center;margin:4px 0"><span class="sx"><b>${b.types} cell types</b> · ${fmt(b.size)} cells · update ${fmt(b.u)} · ${b.g.length} letters</span><span><button data-bs="${j}">Save</button> <button data-bn="${j}">New dish</button></span></div>`).join(''):'<p class="sub sx">None yet.</p>';
+  $$('#bestL [data-bs]').forEach(x=>x.onclick=()=>{const j=saveG(bestNow[+x.dataset.bs]);$('#oMsg').textContent=`Saved as "${saved[j].name}".`});
+  $$('#bestL [data-bn]').forEach(x=>x.onclick=()=>{const j=saveG(bestNow[+x.dataset.bn]);fillFirst('s'+j);init();setTab('dish')})}
+function saveG(b){let j=saved.findIndex(x=>x.g===b.g);if(j<0){saved.push({name:`Saved ${saved.length+1}: body, ${b.types} cell types, ${b.g.length} letters`,g:b.g});j=saved.length-1;store()}fillFirst();return j}
 $('#oSave').onclick=()=>{const j=saveCur();$('#oMsg').textContent=j<0?'Tap an organism first.':`Saved as "${saved[j].name}". Pick it under Settings → First organism.`};
 $('#oNew').onclick=()=>{const j=saveCur();if(j<0){$('#oMsg').textContent='Tap an organism first.';return}fillFirst('s'+j);init();setTab('dish')};
 let clrT=0;$('#clrSaved').onclick=()=>{const b=$('#clrSaved');if(!saved.length){b.textContent='Nothing saved';setTimeout(()=>b.textContent='Clear saved organisms',1500);return}

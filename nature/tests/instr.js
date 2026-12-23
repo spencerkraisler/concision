@@ -31,9 +31,12 @@ const prey=(w,c,g)=>w.place(new N.Org(g||'zzzzzzzz'),13,c,0,0);
 {const {w,o}=one('coat',(w)=>{prey(w,3)});if(w.grid[13].arm!==0||o.c!==5)bad('coat on a stranger does nothing')}
 {const {w,o}=one('thorn');if(o.thorn!==1||o.c!==3)bad('thorn')}
 {const {w,o}=one('far');if(!o.far||o.c!==4)bad('far flag');o.pend='wycagcyBvfcaxgab';o.c=10;o.face=0;w.place2(o);const k=w.grid[14];if(!k||k===o||o.far||w.grid[13])bad('far child lands 2 away')}
-{const {w,o}=one('look',(w)=>{prey(w,3)});if(o.R[1]!==1)bad('look organism')}
+{const {w,o}=one('look',(w)=>{prey(w,3)});if(o.R[1]!==3)bad('look undecided')}
+{const {w,o}=one('look',(w)=>{prey(w,3).diet=1});if(o.R[1]!==1)bad('look plant')}
+{const {w,o}=one('look',(w)=>{prey(w,3).diet=2});if(o.R[1]!==2)bad('look animal')}
+{const {w,o}=one('look',(w,o)=>{const q=prey(w,3);q.diet=1;w.link(o,0,q)});if(o.R[1]!==5)bad('look own body')}
 {const {w,o}=one('look');if(o.R[1]!==0)bad('look empty')}
-{const {w,o}=one('look',(w,o)=>{o.face=4;w.grid[12]=null;w.place(o,10,5,0,0);o.face=4});if(o.R[1]!==3)bad('look wall')}
+{const {w,o}=one('look',(w,o)=>{o.face=4;w.grid[12]=null;w.place(o,10,5,0,0);o.face=4});if(o.R[1]!==4)bad('look wall')}
 {const {w,o}=one('kin',(w,o)=>{prey(w,3,o.g)});if(o.R[1]!==100)bad('kin clone '+o.R[1])}
 {const {w,o}=one('kin');if(o.R[1]!==-1)bad('kin empty')}
 {const {w,o}=one('self',(w,o)=>{o.diet=2});if(o.R[1]!==5||o.R[2]!==2)bad('self')}
@@ -55,6 +58,12 @@ const prey=(w,c,g)=>w.place(new N.Org(g||'zzzzzzzz'),13,c,0,0);
  if(run((w)=>{w.place(new N.Org(N.ANC_PLANT),13,3,0,0)})!==1)bad('if-other should run for a stranger')}
 // spend: costs pile up as debt and burn whole carbon units into the cell's free carbon.
 {const w=new N.World(5,5);for(let i=0;i<w.N;i++){w.grid[i]=null;w.F[i]=0}const o=w.place(new N.Org('zzzzzzzz'),12,3,0,0);w.spend(o,0.6);if(o.c!==3||!near(o.debt,0.6))bad('spend below one');w.spend(o,0.6);if(o.c!==2||w.F[12]!==1||!near(o.debt,0.2))bad('spend crosses one');w.spend(o,10);if(o.c!==0||w.F[12]!==3||!near(o.debt,8.2))bad('spend cannot go negative, unpaid debt stays '+o.debt)}
+// trade-offs: thorns block light; resting halves next upkeep and blocks placing a child
+{P.THBLK=1;const {w,o}=one('photo',(w,o)=>{o.thorn=1});P.THBLK=0.2;if(o.c!==5||o.lit!==2)bad('thorn blocks light')}
+{const w=new N.World(5,5);for(let i=0;i<w.N;i++){w.grid[i]=null;w.F[i]=0}const o=w.place(new N.Org(L[O.rest]+'zzzzzzz'),12,8,0,0);o.born=-1;o.pend='wycagcyBvfcaxgab';o.c=8;
+ o.rested=true;Object.assign(P,{EINST:0});const d0=o.debt;w.T0=w.totals();w.step();P.EINST=0.02;if(!near(o.debt+(8-o.c)-d0,P.UPK*P.RESTF)||!o.pend)bad('rest: half upkeep and no birth that update '+o.debt)}
+{const w=new N.World(11,3);if(w.lightAt(0)!==Math.round(P.LIGHT*1.5)||w.lightAt(10)!==Math.max(1,Math.round(P.LIGHT*0.5))||w.lightAt(5)!==P.LIGHT)bad('light gradient '+[w.lightAt(0),w.lightAt(5),w.lightAt(10)])}
+{const w=new N.World(5,5);for(let i=0;i<w.N;i++)w.grid[i]=null;const a=w.place(new N.Org('zzzzzzzz'),12,5,0,0),b=w.place(new N.Org('zzzzzzzz'),13,5,0,0);a.diet=1;b.diet=2;b.thorn=1;w.link(a,0,b);const s=w.stats();if(s.maxTypes!==2||s.best[0].size!==2)bad('cell types per body '+s.maxTypes)}
 // shading
 {const w=new N.World(5,5);for(let i=0;i<w.N;i++)w.grid[i]=null;const o=w.place(new N.Org('zzzzzzzzz'),12,5,0,0);for(let d=0;d<8;d++)w.place(new N.Org('zzzzzzzz'),w.cell(12,d),3,0,0);w.T0=w.totals();o.born=-1;w.step();if(o.lit!==Math.max(1,P.LIGHT-Math.floor(8/P.SHADE)))bad('shading lit '+o.lit)}
 {const w=new N.World(5,5);for(let i=0;i<w.N;i++)w.grid[i]=null;const o=w.place(new N.Org('zzzzzzzzz'),12,5,0,0);for(let d=0;d<8;d++){const q=w.place(new N.Org('zzzzzzzz'),w.cell(12,d),3,0,0);if(d%2===0)w.link(o,d,q)}w.T0=w.totals();o.born=-1;w.step();if(o.lit!==Math.max(1,P.LIGHT-Math.floor(4/P.SHADE)))bad('bonded neighbours do not shade, lit '+o.lit)}

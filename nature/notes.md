@@ -176,3 +176,11 @@ Genome (35 letters): `wycagcOSCzSCvxPcyySCzSNzBaxggcySCab`
 - Cell fate comes from the cell's surroundings, not from a gene switch. Same DNA, different jobs, which is how real development works.
 
 **Measured.** On its own, with mutation off, it makes one giant all-leaf body (3,577 of 3,600 cells), because there are no strangers to bite. With mutation on, mutants count as strangers, and mixed bodies appear: by update 900, 18 bodies held both leaf and mouth cells, with 2,659 cells in them. The biggest body reached 1,717 cells.
+
+---
+
+## 2026-12-23: Job trade-offs, richer look, light gradient, more duplication, cell-types meter
+
+**Built.** Thorns block 20% of light each (like shells). After `rest`, a cell pays half upkeep on its next update but can't place a child. `look` returns 0 empty, 1 plant, 2 animal, 3 undecided, 4 wall, 5 own body. Light gradient: 1.5x LIGHT on the left edge, 0.5x on the right (Settings switch, on). DUP 0.02 -> 0.05. Cell-types-per-body meter (type = diet x thorns x shell x rested in the last 10 updates), stat and graph, and a "best bodies so far" list. Leaf-and-mouth starter.
+
+**First measurements (one 100x100 body-plant dish per setting, noisy).** New rules: 92% of cells in bodies by update 500, one body of 7,954 cells, genomes averaging 41 letters (versus 32), and a body with 15 cell types. But carnivores rose to about 760 by update 1,500 and broke the bodies up (21% in bodies). The average body stays under 2 cell types under both old and new rules. Next: protect big bodies from being torn down, and measure the leaf-and-mouth start.
