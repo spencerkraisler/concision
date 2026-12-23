@@ -184,3 +184,25 @@ Genome (35 letters): `wycagcOSCzSCvxPcyySCzSNzBaxggcySCab`
 **Built.** Thorns block 20% of light each (like shells). After `rest`, a cell pays half upkeep on its next update but can't place a child. `look` returns 0 empty, 1 plant, 2 animal, 3 undecided, 4 wall, 5 own body. Light gradient: 1.5x LIGHT on the left edge, 0.5x on the right (Settings switch, on). DUP 0.02 -> 0.05. Cell-types-per-body meter (type = diet x thorns x shell x rested in the last 10 updates), stat and graph, and a "best bodies so far" list. Leaf-and-mouth starter.
 
 **First measurements (one 100x100 body-plant dish per setting, noisy).** New rules: 92% of cells in bodies by update 500, one body of 7,954 cells, genomes averaging 41 letters (versus 32), and a body with 15 cell types. But carnivores rose to about 760 by update 1,500 and broke the bodies up (21% in bodies). The average body stays under 2 cell types under both old and new rules. Next: protect big bodies from being torn down, and measure the leaf-and-mouth start.
+
+---
+
+## 2026-12-23: Bug sweep and balance sweep
+
+**Bugs.**
+- Fixed: a cell that rested could still place a child later in the same update (the block only covered the start of its turn). Now `place2` refuses for that whole update.
+- Checked clean: instruction descriptions match all 57 slots; a 40-run fuzz with random settings and the bond stress test pass; carbon stays exact.
+
+**Why dishes "freeze".** The evolving mutation rate drifts down, because mutations mostly break children. From Spencer's 51-letter organism (`wycaEgcShSCvxsMyySsBSFRBaxggcySyhSCOCPycaEgcxsMyyab`), the average rate fell from 1.03% to 0.19% by update 1,500. Distinct genomes fell from 4,568 to 810, and one genome held 42% of the dish. Fix: rate floor MUMIN raised from 0.05% to 0.25%.
+
+**Balance (100x100, 1,500 updates, one dish per setting, noisy).**
+
+| Setting | Body plant: animals / cells in bodies | Leaf-and-mouth | Plain plant |
+| --- | --- | --- | --- |
+| EFF 0.75 (was) | 680 / 49% | 957 / 0% | 990 |
+| EFF 0.7 | 511 / 7% | — | — |
+| EFF 0.6 | 5 / 28% | — | 867 |
+| EFF 0.5 | 27 / 83% | — | — |
+| **Grazing on, EFF 0.75** | **871 / 71%** | **1,506 / 82%** | — |
+
+Carnivore efficiency is a poor lever: carnivores either crush bodies or vanish. **Grazing** fixes the structure instead: a bite can't take a body cell below 1 carbon, so carnivores feed on bodies without dismantling them. Shipped GRAZE 1.

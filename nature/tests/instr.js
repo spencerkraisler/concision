@@ -19,6 +19,7 @@ const prey=(w,c,g)=>w.place(new N.Org(g||'zzzzzzzz'),13,c,0,0);
 {const {w,o}=one('bite',(w,o)=>{o.c=P.CMAX;const q=prey(w,8);q.arm=1});if(!w.grid[13]||w.grid[13].arm!==0)bad('shell absorbs kill')}
 {const {w,o}=one('bite',(w,o)=>{o.c=P.CMAX;o.pend='wycagcyDdCzvfcaxgab';prey(w,8)});const k=w.grid[13];if(!k||k===o||k.diet!==0||k.c!==Math.floor((P.CMAX-3)/2))bad('child born into the kill '+(k&&k.c))}
 {const {w,o}=one('bite',(w)=>{prey(w,3)});if(o.c!==8||w.grid[13]!==null||w.deaths.eaten!==1)bad('bite eats prey')}
+{const {w,o}=one('bite',(w,o)=>{const q=prey(w,3);const r=w.place(new N.Org('zzzzzzzz'),14,3,0,0);w.link(q,0,r)});if(o.c!==7||!w.grid[13]||w.grid[13].c!==1)bad('grazing: body cell kept at 1 carbon '+o.c)}
 {P.PRED=0;const {w,o}=one('bite',(w)=>{prey(w,3)});P.PRED=1;if(o.c!==5||!w.grid[13])bad('bite with predation off')}
 {P.EFF=0.5;const {w,o}=one('bite',(w)=>{prey(w,8)});P.EFF=1;if(o.c!==7||w.grid[13].c!==4||w.F[13]!==7)bad('lossy bite drops carbon')}
 {const {w,o}=one('bite',(w,o)=>{const q=prey(w,8);q.thorn=2});if(w.grid[13].hurtU!==w.update||o.c!==9-4||w.F[12]!==9)bad('thorns and hurt '+o.c)}
@@ -62,6 +63,7 @@ const prey=(w,c,g)=>w.place(new N.Org(g||'zzzzzzzz'),13,c,0,0);
 {P.THBLK=1;const {w,o}=one('photo',(w,o)=>{o.thorn=1});P.THBLK=0.2;if(o.c!==5||o.lit!==2)bad('thorn blocks light')}
 {const w=new N.World(5,5);for(let i=0;i<w.N;i++){w.grid[i]=null;w.F[i]=0}const o=w.place(new N.Org(L[O.rest]+'zzzzzzz'),12,8,0,0);o.born=-1;o.pend='wycagcyBvfcaxgab';o.c=8;
  o.rested=true;Object.assign(P,{EINST:0});const d0=o.debt;w.T0=w.totals();w.step();P.EINST=0.02;if(!near(o.debt+(8-o.c)-d0,P.UPK*P.RESTF)||!o.pend)bad('rest: half upkeep and no birth that update '+o.debt)}
+{const w=new N.World(5,5);for(let i=0;i<w.N;i++){w.grid[i]=null;w.F[i]=0}const o=w.place(new N.Org('zzzzzzzz'),12,10,0,0);o.noBirthU=w.update;o.pend='wycagcyBvfcaxgab';if(w.place2(o))bad('a rested cell placed a child later in the same update')}
 {const w=new N.World(11,3);if(w.lightAt(0)!==Math.round(P.LIGHT*1.5)||w.lightAt(10)!==Math.max(1,Math.round(P.LIGHT*0.5))||w.lightAt(5)!==P.LIGHT)bad('light gradient '+[w.lightAt(0),w.lightAt(5),w.lightAt(10)])}
 {const w=new N.World(5,5);for(let i=0;i<w.N;i++)w.grid[i]=null;const a=w.place(new N.Org('zzzzzzzz'),12,5,0,0),b=w.place(new N.Org('zzzzzzzz'),13,5,0,0);a.diet=1;b.diet=2;b.thorn=1;w.link(a,0,b);const s=w.stats();if(s.maxTypes!==2||s.best[0].size!==2)bad('cell types per body '+s.maxTypes)}
 // shading

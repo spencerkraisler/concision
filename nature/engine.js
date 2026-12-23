@@ -19,7 +19,7 @@ const OP={};NAMES.forEach((n,i)=>OP[n]=i);const A=n=>LET[OP[n]];
 const DIRS=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
 const P={
   W:100,H:100,WRAP:0,SLICE:20,
-  MU:0.0075,MUEVO:1,MUMIN:0.0005,MUMAX:0.05,MUSTEP:0.2,INS:0.05,DEL:0.05,DUP:0.05,BOTCH:1,LMIN:8,LMAX:200,HSTEP:14,
+  MU:0.0075,MUEVO:1,MUMIN:0.0025,MUMAX:0.05,MUSTEP:0.2,INS:0.05,DEL:0.05,DUP:0.05,BOTCH:1,LMIN:8,LMAX:200,HSTEP:14,
   // Carbon. NUTR: free carbon per cell at the start. C_0: carbon of a dropped organism. All costs below are in carbon.
   NUTR:8,C_0:8,CMAX:12,CDIV:6,BITE:4,EFF:0.75,LIGHT:3,SHADE:3,DIFF:20,
   EINST:0.02,UPK:0.1,EBITE:0.5,EKILL:3,ESHELL:2,ETHORN:2,THIT:2,EFAR:1,UPKQ:0.1,UPKB:0,
@@ -33,7 +33,7 @@ const P={
   RETURN:200,
   // Trade-offs between jobs. THBLK: share of light each thorn blocks (shells block SHBLK). RESTF: upkeep factor on the update
   // after a cell rests; a cell that rested can't place a child that update. GRAD: 1 = light falls off from left to right.
-  THBLK:0.2,RESTF:0.5,GRAD:1,
+  THBLK:0.2,RESTF:0.5,GRAD:1,GRAZE:1,
   // KIN: genome similarity (k-mer Jaccard) at or above which if-other treats a neighbour as kin.
   KIN:0.65,
   // PKIN: 1 = the auto-dropped predators use the kin-aware starter (if-other bite: bite only non-kin).
@@ -181,7 +181,9 @@ World.prototype.bite=function(o){if(o.diet===1&&P.BLOCKFREE)return 0;this.spend(
   q.hurtU=this.update;if(q.thorn){this.spend(o,P.THIT*q.thorn);if(o.c<=0)return 0}
   if(q.arm>0){q.arm--;return 0}
   if(o.c>=P.CMAX){if(q.bonds&&!P.KILLB)return 0;this.spend(o,P.EKILL);o.diet=2;this.die(q,'killed');this.place2(o);return 0}
-  const t=Math.max(0,Math.min(P.BITE,q.c,Math.ceil((P.CMAX-o.c)/P.EFF)));if(!t)return 0;
+  // Grazing (GRAZE 1): a bite can't take a body cell (one with bonds) below 1 carbon, so carnivores graze bodies instead of
+  // dismantling them.
+  const t=Math.max(0,Math.min(P.BITE,P.GRAZE&&q.bonds?q.c-1:q.c,Math.ceil((P.CMAX-o.c)/P.EFF)));if(!t)return 0;
   let g=Math.floor(t*P.EFF);if(Math.random()<t*P.EFF-g)g++;g=Math.min(g,P.CMAX-o.c);
   q.c-=t;o.c+=g;o.cB+=g;this.F[j]+=t-g;o.diet=2;
   if(q.c<=0){this.unbondAll(q);this.grid[j]=null;q.dead=true;this.deaths.eaten++;this.place2(o)}return t};
@@ -226,7 +228,7 @@ World.prototype.die=function(o,why){if(o.dead)return;this.unbondAll(o);o.dead=tr
 // The faced cell is used if empty, else a random empty neighbour (far: 2 to 3 cells ahead, if empty).
 // The baby takes half the parent's body carbon. It starts with no diet: it commits on its own first photo or bite.
 World.prototype.birth=function(o,g){if(o.pend)this.aborts++;o.pend=g;return this.place2(o)};
-World.prototype.place2=function(o){if(!o.pend||o.dead||o.c<P.CDIV)return null;const i=o.i;let j=-1;
+World.prototype.place2=function(o){if(!o.pend||o.dead||o.c<P.CDIV||o.noBirthU===this.update)return null;const i=o.i;let j=-1;
   // far is ignored for a stuck child: it must be born next door to bond.
   if(o.far&&!o.stick){const dx=DIRS[o.face][0],dy=DIRS[o.face][1];for(let k=P.FAR;k>=2&&j<0;k--){const t=this.at(i,dx*k,dy*k);if(t>=0&&!this.grid[t])j=t}}
   // A stuck child is born only up, down, left or right (bodies are 4-connected); a free child may use any of the 8 neighbours.
@@ -267,7 +269,7 @@ World.prototype.step=function(){const G=this.grid,u=this.update;
     const rested=o.rested;o.rested=false;
     this.spend(o,(P.UPK+P.UPKQ*(o.arm*o.arm+o.thorn*o.thorn)+P.UPKB*pc8(o.bonds))*(rested?P.RESTF:1));
     if(o.c<=0){this.die(o,'starved');continue}
-    if(o.pend&&!rested)this.place2(o);
+    if(rested)o.noBirthU=this.update;if(o.pend&&!rested)this.place2(o);
     for(let s=0;s<P.SLICE;s++){o.debt+=P.EINST;if(o.debt>=1)this.spend(o,0);if(o.c<=0||o.dead)break;const g=o.step(null);if(g)this.birth(o,g);if(o.resting){o.resting=false;break}}
     if(!o.dead&&o.c<=0)this.die(o,'starved')}
   this.share();this.diffuse(this.F);this.update++;

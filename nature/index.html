@@ -65,7 +65,7 @@ const OP={};NAMES.forEach((n,i)=>OP[n]=i);const A=n=>LET[OP[n]];
 const DIRS=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
 const P={
   W:100,H:100,WRAP:0,SLICE:20,
-  MU:0.0075,MUEVO:1,MUMIN:0.0005,MUMAX:0.05,MUSTEP:0.2,INS:0.05,DEL:0.05,DUP:0.05,BOTCH:1,LMIN:8,LMAX:200,HSTEP:14,
+  MU:0.0075,MUEVO:1,MUMIN:0.0025,MUMAX:0.05,MUSTEP:0.2,INS:0.05,DEL:0.05,DUP:0.05,BOTCH:1,LMIN:8,LMAX:200,HSTEP:14,
   // Carbon. NUTR: free carbon per cell at the start. C_0: carbon of a dropped organism. All costs below are in carbon.
   NUTR:8,C_0:8,CMAX:12,CDIV:6,BITE:4,EFF:0.75,LIGHT:3,SHADE:3,DIFF:20,
   EINST:0.02,UPK:0.1,EBITE:0.5,EKILL:3,ESHELL:2,ETHORN:2,THIT:2,EFAR:1,UPKQ:0.1,UPKB:0,
@@ -79,7 +79,7 @@ const P={
   RETURN:200,
   // Trade-offs between jobs. THBLK: share of light each thorn blocks (shells block SHBLK). RESTF: upkeep factor on the update
   // after a cell rests; a cell that rested can't place a child that update. GRAD: 1 = light falls off from left to right.
-  THBLK:0.2,RESTF:0.5,GRAD:1,
+  THBLK:0.2,RESTF:0.5,GRAD:1,GRAZE:1,
   // KIN: genome similarity (k-mer Jaccard) at or above which if-other treats a neighbour as kin.
   KIN:0.65,
   // PKIN: 1 = the auto-dropped predators use the kin-aware starter (if-other bite: bite only non-kin).
@@ -227,7 +227,9 @@ World.prototype.bite=function(o){if(o.diet===1&&P.BLOCKFREE)return 0;this.spend(
   q.hurtU=this.update;if(q.thorn){this.spend(o,P.THIT*q.thorn);if(o.c<=0)return 0}
   if(q.arm>0){q.arm--;return 0}
   if(o.c>=P.CMAX){if(q.bonds&&!P.KILLB)return 0;this.spend(o,P.EKILL);o.diet=2;this.die(q,'killed');this.place2(o);return 0}
-  const t=Math.max(0,Math.min(P.BITE,q.c,Math.ceil((P.CMAX-o.c)/P.EFF)));if(!t)return 0;
+  // Grazing (GRAZE 1): a bite can't take a body cell (one with bonds) below 1 carbon, so carnivores graze bodies instead of
+  // dismantling them.
+  const t=Math.max(0,Math.min(P.BITE,P.GRAZE&&q.bonds?q.c-1:q.c,Math.ceil((P.CMAX-o.c)/P.EFF)));if(!t)return 0;
   let g=Math.floor(t*P.EFF);if(Math.random()<t*P.EFF-g)g++;g=Math.min(g,P.CMAX-o.c);
   q.c-=t;o.c+=g;o.cB+=g;this.F[j]+=t-g;o.diet=2;
   if(q.c<=0){this.unbondAll(q);this.grid[j]=null;q.dead=true;this.deaths.eaten++;this.place2(o)}return t};
@@ -272,7 +274,7 @@ World.prototype.die=function(o,why){if(o.dead)return;this.unbondAll(o);o.dead=tr
 // The faced cell is used if empty, else a random empty neighbour (far: 2 to 3 cells ahead, if empty).
 // The baby takes half the parent's body carbon. It starts with no diet: it commits on its own first photo or bite.
 World.prototype.birth=function(o,g){if(o.pend)this.aborts++;o.pend=g;return this.place2(o)};
-World.prototype.place2=function(o){if(!o.pend||o.dead||o.c<P.CDIV)return null;const i=o.i;let j=-1;
+World.prototype.place2=function(o){if(!o.pend||o.dead||o.c<P.CDIV||o.noBirthU===this.update)return null;const i=o.i;let j=-1;
   // far is ignored for a stuck child: it must be born next door to bond.
   if(o.far&&!o.stick){const dx=DIRS[o.face][0],dy=DIRS[o.face][1];for(let k=P.FAR;k>=2&&j<0;k--){const t=this.at(i,dx*k,dy*k);if(t>=0&&!this.grid[t])j=t}}
   // A stuck child is born only up, down, left or right (bodies are 4-connected); a free child may use any of the 8 neighbours.
@@ -313,7 +315,7 @@ World.prototype.step=function(){const G=this.grid,u=this.update;
     const rested=o.rested;o.rested=false;
     this.spend(o,(P.UPK+P.UPKQ*(o.arm*o.arm+o.thorn*o.thorn)+P.UPKB*pc8(o.bonds))*(rested?P.RESTF:1));
     if(o.c<=0){this.die(o,'starved');continue}
-    if(o.pend&&!rested)this.place2(o);
+    if(rested)o.noBirthU=this.update;if(o.pend&&!rested)this.place2(o);
     for(let s=0;s<P.SLICE;s++){o.debt+=P.EINST;if(o.debt>=1)this.spend(o,0);if(o.c<=0||o.dead)break;const g=o.step(null);if(g)this.birth(o,g);if(o.resting){o.resting=false;break}}
     if(!o.dead&&o.c<=0)this.die(o,'starved')}
   this.share();this.diffuse(this.F);this.update++;
@@ -398,7 +400,7 @@ return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_PR
 <h2>Predation</h2><p class="sub sx">Off: bite does nothing, so nothing can eat anything.</p><div class="seg" data-p="PRED"><button data-v="0">Off</button><button data-v="1">On</button></div>
 <h2>Light</h2><p class="sub sx">Photosynthesis steps a cell gets per update, before shading. With the gradient on, this is the light in the middle column.</p><div class="seg" data-p="LIGHT"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="6">6</button></div>
 <h2>Light gradient</h2><p class="sub sx">On: light is brightest on the left (1.5× the setting) and dimmest on the right (0.5×), so different parts of the dish favor different ways of living.</p><div class="seg" data-p="GRAD"><button data-v="0">Off</button><button data-v="1">On</button></div>
-<h2>Mutation rate</h2><p class="sub sx">Chance each copied letter comes out random. Evolving: each lineage carries its own rate, and a child's rate is its parent's times about ±20%. The rate you pick is where a new dish starts.</p><div class="seg" data-p="MUEVO" style="margin-bottom:6px"><button data-v="0">Fixed</button><button data-v="1">Evolving</button></div><div class="seg" data-p="MU"><button data-v="0.0025">0.25%</button><button data-v="0.0075">0.75%</button><button data-v="0.02">2%</button></div>
+<h2>Mutation rate</h2><p class="sub sx">Chance each copied letter comes out random. Evolving: each lineage carries its own rate, and a child's rate is its parent's times about ±20%, but never below 0.25%: lower rates win in the short run and would freeze evolution. The rate you pick is where a new dish starts.</p><div class="seg" data-p="MUEVO" style="margin-bottom:6px"><button data-v="0">Fixed</button><button data-v="1">Evolving</button></div><div class="seg" data-p="MU"><button data-v="0.0025">0.25%</button><button data-v="0.0075">0.75%</button><button data-v="0.02">2%</button></div>
 <h2>Lineage color drift</h2><p class="sub sx">How far a child's color moves from its parent's each time its genome mutates. Low: big families keep one color. High: colors split apart fast, so separate lineages are easier to tell apart.</p><div class="seg" data-p="HSTEP"><button data-v="4">Low</button><button data-v="14">Normal</button><button data-v="30">High</button><button data-v="60">Very high</button></div>
 <h2>First organism (new dish)</h2><select id="first"></select><p class="sub sx" style="margin-top:6px">Save organisms from the Organism tab to add them here.</p><div class="row"><button id="clrSaved">Clear saved organisms</button></div>
 <h2>Dish size (new dish)</h2><p class="sub sx">The big dish has four times the room, so more lineages and chases can run side by side. It runs about a quarter as many updates per second.</p><div class="seg" data-p="WIDE"><button data-v="0">100 × 100</button><button data-v="1">200 × 200</button></div>
@@ -411,7 +413,7 @@ return {P,ALL,NAMES,LET,NI,OP,DIRS,Org,World,kmers,jac,ANC_PLANT,ANC_PRED,ANC_PR
 <h2>Carbon</h2>
 <p>Carbon is the only thing that is counted. Each cell of the dish holds some free carbon, and each organism holds body carbon. The total never changes.</p>
 <table><tr><td><b>photo</b></td><td>One free carbon in the cell + one unit of light → one body carbon. Fails if the cell has no free carbon left, no light left, or is full (12).</td></tr>
-<tr><td><b>bite</b></td><td>Takes up to 4 body carbon from the faced organism. The eater keeps 75%; the rest drops to free carbon. A full eater kills a single cell instead (costs 3), and its waiting child can be born into the freed cell. It can't kill a cell that is part of a body, and no cell can bite a cell it is bonded to.</td></tr>
+<tr><td><b>bite</b></td><td>Takes up to 4 body carbon from the faced organism, but never takes a body cell (one with bonds) below 1 carbon: carnivores graze bodies, the way a deer eats leaves without killing the tree. The eater keeps 75%; the rest drops to free carbon. A full eater kills a single cell instead (costs 3), and its waiting child can be born into the freed cell. It can't kill a cell that is part of a body, and no cell can bite a cell it is bonded to.</td></tr>
 <tr><td><b>costs</b></td><td>Every instruction, every update and every action burns a little body carbon. The burned carbon goes back to free carbon in the cell. Burning carbon is how an organism pays for living. There is no separate energy.</td></tr>
 <tr><td><b>death</b></td><td>All body carbon goes back to free carbon in the cell.</td></tr></table>
 <p><b>Free carbon spreads slowly.</b> Each update, one twentieth of the difference between two neighboring cells flows across. A dense plant mat uses up the free carbon under it, and grows only as fast as death, burning and spreading bring carbon back. The dish starts with 8 free carbon per cell.</p>
