@@ -162,3 +162,17 @@ Encourage multicellularity, specialization of cells within a body, and longer ge
 - **Removed lock and key** (Spencer's call). A bite always lands unless shell or thorns stop it. `sig` is a removed slot.
 - **After removal (5,000 updates, safety net off):** no die-outs. Plain-plant dish: carnivores went from about 1,100 down to about 110. Body dish: down to 35, then back up to about 290. So carnivores still slowly decline. A likely cause to check next: predators stay put, their children fill the cells around them, and `if-other` (correctly) stops them biting kin, so a predator can end up walled in by family and starve.
 - The safety net stays: if carnivores die out, a new group arrives within 200 updates.
+
+---
+
+## 2026-12-23: Spencer's leaf-and-mouth body
+
+Genome (35 letters): `wycagcOSCzSCvxPcyySCzSNzBaxggcySCab`
+
+**How it works.** Two loops, and the diet lock does the rest.
+- **Loop A, "grow" (letters 0 to 13):** h-alloc, h-search, mov-head, `stick`, `if-other bite`, turn, `if-other bite`, h-copy, h-divide. While there is room, a cell copies itself and sticks every child to the body. Before each copy it bites the cell in front, but only if it's a stranger. It never photosynthesizes in this loop.
+- **Loop B, "settle" (letters 14 to 27):** `h-divide` does nothing while a child is still waiting for room, so a crowded cell falls through into loop B: `unbond`, two h-searches, `if-other bite`, turn, `if-other far`, turn, `photo`, then back to the start.
+- **The diet lock picks each cell's job.** A new cell has no diet. If its first successful action is a bite on a stranger, it becomes an animal for life: a mouth. If it gets crowded first and runs `photo`, it becomes a plant for life: a leaf. So cells on a border with foreigners become mouths, and crowded inner cells become leaves. Sharing feeds the mouths from the leaves, and the mouths' bites feed the body.
+- Cell fate comes from the cell's surroundings, not from a gene switch. Same DNA, different jobs, which is how real development works.
+
+**Measured.** On its own, with mutation off, it makes one giant all-leaf body (3,577 of 3,600 cells), because there are no strangers to bite. With mutation on, mutants count as strangers, and mixed bodies appear: by update 900, 18 bodies held both leaf and mouth cells, with 2,659 cells in them. The biggest body reached 1,717 cells.
