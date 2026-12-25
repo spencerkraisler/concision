@@ -121,10 +121,14 @@ function setSize(w){SX=w;SY=w*1.5;HX2=SX/2;HY2=SY/2;NX=Math.floor(SX/2.42);NY=Ma
   for(let b=0;b<NY;b++)for(let a=0;a<NX;a++){const h=(b*NX+a)*4,e=(a+1)%NX,o=(a+NX-1)%NX,d=(b+1)%NY*NX;NB[h]=b*NX+e;NB[h+1]=d+o;NB[h+2]=d+a;NB[h+3]=d+e}sizeWalls()}
 // Walls drawn by hand live on their own grid of squares, WS wide. WN is how many squares are walls, and WF marks every square within two of one,
 // so anything out in the open can skip the wall checks. wallV goes up with every change.
-const WS=2;let WX=0,WY=0,WG=null,WF=null,WN=0,wallV=0,PX=0,PY=0;
+const WS=2;let WX=0,WY=0,WG=null,WF=null,WR=null,rooms=1,WN=0,wallV=0,PX=0,PY=0;
 // a dish of another size keeps its walls, centered, and loses the ones that no longer fit
 function sizeWalls(){const a=Math.round(SX/WS),b=Math.round(SY/WS);if(a===WX&&b===WY)return;const old=WG,ox=WX,oy=WY;WX=a;WY=b;WG=new Uint8Array(a*b);WF=new Uint8Array(a*b);if(old&&WN){const u=(a-ox)>>1,v=(b-oy)>>1;for(let y=0;y<oy;y++)for(let x=0;x<ox;x++)if(old[y*ox+x]&&x+u>=0&&x+u<a&&y+v>=0&&y+v<b)WG[(y+v)*a+x+u]=1}flagWalls()}
-function flagWalls(){WN=0;WF.fill(0);const w=P.WRAP;for(let y=0;y<WY;y++)for(let x=0;x<WX;x++)if(WG[y*WX+x]){WN++;for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){let a=x+u,b=y+v;if(w){a=(a+WX)%WX;b=(b+WY)%WY}else if(a<0||b<0||a>=WX||b>=WY)continue;WF[b*WX+a]=1}}wallV++}
+function flagWalls(){WN=0;WF.fill(0);const w=P.WRAP;for(let y=0;y<WY;y++)for(let x=0;x<WX;x++)if(WG[y*WX+x]){WN++;for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){let a=x+u,b=y+v;if(w){a=(a+WX)%WX;b=(b+WY)%WY}else if(a<0||b<0||a>=WX||b>=WY)continue;WF[b*WX+a]=1}}wallV++;findRooms()}
+// WR numbers the rooms that walls cut the dish into, from 0; a wall square has none (-1)
+function findRooms(){rooms=1;if(!WN)return;if(!WR||WR.length!==WG.length)WR=new Int32Array(WG.length);WR.fill(-1);rooms=0;const w=P.WRAP,q=[];for(let s=0;s<WG.length;s++){if(WG[s]||WR[s]>=0)continue;WR[s]=rooms;q.push(s);
+    while(q.length){const i=q.pop(),x=i%WX,y=(i-x)/WX;for(let k=0;k<4;k++){let a=x+(k===0?1:k===1?-1:0),b=y+(k===2?1:k===3?-1:0);if(w){a=(a+WX)%WX;b=(b+WY)%WY}else if(a<0||b<0||a>=WX||b>=WY)continue;const j=b*WX+a;if(!WG[j]&&WR[j]<0){WR[j]=rooms;q.push(j)}}}rooms++}}
+const room=(x,y)=>WR[Math.min(WY-1,(wrY(y)/WS)|0)*WX+Math.min(WX-1,(wrX(x)/WS)|0)];
 const setWalls=s=>{WG.fill(0);if(s)WG.set(s.subarray(0,WG.length));flagWalls()};
 // draw (on = 1) or erase (on = 0) along a line: every square whose middle is within r of it
 function brush(x0,y0,x1,y1,r,on){const dx=x1-x0,dy=y1-y0,L=dx*dx+dy*dy;let ch=false;for(let b=Math.floor((Math.min(y0,y1)-r)/WS);b<=(Math.max(y0,y1)+r)/WS;b++)for(let a=Math.floor((Math.min(x0,x1)-r)/WS);a<=(Math.max(x0,x1)+r)/WS;a++){
@@ -228,8 +232,11 @@ W.blocked=function(b,n,dx,dy){const G=this.gap;for(let k=0;k<n;k+=3){const u=G[k
   if(!P.WRAP)for(const i of b.c)if(i>=0&&outside(this.x[i]+dx,this.y[i]+dy))return true;
   if(b.wall)for(const i of b.c)if(i>=0&&onWall(this.x[i]+dx,this.y[i]+dy,RC*.8))return true;return false};
 W.gauss=function(){if(this.spare!=null){const s=this.spare;this.spare=null;return s}let u=0;while(!u)u=this.rnd();const r=Math.sqrt(-2*Math.log(u)),a=6.283185307*this.rnd();this.spare=r*Math.sin(a);return r*Math.cos(a)};   // these come in pairs, so keep the second for next time
-// grazers come and go with their food: P.GRAZ of them for every 1,000 cells
-W.setGraz=function(){const n=Math.round(P.GRAZ*this.n/1000);while(this.g.length>n)this.g.pop();while(this.g.length<n){let X,Y,k=0;do{X=this.rnd()*SX;Y=this.rnd()*SY}while(k++<20&&this.near(X,Y));if(WN&&onWall(X,Y,GR))break;this.g.push({x:gX(X),y:gY(Y),a:this.rnd()*6.2832,full:0,off:0,jam:0})}};
+// grazers come and go with their food: P.GRAZ of them for every 1,000 cells. Walls keep them where they are, so each room is counted on its own.
+W.setGraz=function(){if(WN&&rooms>1)return this.stock();const n=Math.round(P.GRAZ*this.n/1000);while(this.g.length>n)this.g.pop();while(this.g.length<n){let X,Y,k=0;do{X=this.rnd()*SX;Y=this.rnd()*SY}while(k++<20&&this.near(X,Y));if(WN&&onWall(X,Y,GR))break;this.g.push({x:gX(X),y:gY(Y),a:this.rnd()*6.2832,full:0,off:0,jam:0})}};
+W.stock=function(){const n=new Int32Array(rooms),G=[];for(let i=0;i<this.top;i++)if(this.on[i]){const k=room(this.wx[i],this.wy[i]);if(k>=0)n[k]++}
+  const left=Array.from(n,v=>Math.round(P.GRAZ*v/1000));for(const g of this.g){const k=room(g.x,g.y);if(k>=0&&left[k]>0){left[k]--;G.push(g)}}this.g=G;
+  left.forEach((m,k)=>{for(let z=0,tries=0;z<m&&tries<400;tries++){const X=this.rnd()*SX,Y=this.rnd()*SY;if(room(X,Y)!==k||onWall(X,Y,GR)||(tries<m*20&&this.near(X,Y)))continue;G.push({x:gX(X),y:gY(Y),a:this.rnd()*6.2832,full:0,off:0,jam:0});z++}})};
 W.near=function(X,Y){return this.taken(X,Y,GR+RC,null)};
 // Copy DNA with mistakes. mu is the parent's own mutation chance. Every gene, the germ's included, is changed with chance mu.
 // After each gene a new one is added with chance mu, and each gene is deleted with chance mu.

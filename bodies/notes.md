@@ -38,3 +38,13 @@ After the snag fix below, two of those seeds gave 27 and 26 at 60,000 ticks (28 
 **Found.** Colors of a whole dish spread only about 0.05 to 0.09 along their widest direction in OKLab (a and b doubled), out of a space about 0.4 wide. One of the two torus directions was nearly pure lightness.
 
 **Done.** A color is now a unit vector on a round sphere in OKLab, center L 0.64, radius 0.206 (a and b doubled), about the largest that fits in sRGB. Each changed child takes an isotropic step, 30 degrees root mean square. Repainting two recorded family trees, the second widest spread went from 0.055 and 0.026 to 0.115 and 0.088 (measured with center 0.68, radius 0.218).
+
+## 2026-12-24: A wall across the middle
+
+**Question.** Do two halves cut off from each other evolve differently?
+
+**Method.** Closed edges, a full-width wall drawn at tick 1,000, 12 seeds, averages over ticks 17,000 to 20,000. The control has no wall and compares the same two halves.
+
+**Bug found first.** One half died out in 10 of 12 runs. Grazers were counted over the whole dish but could not cross the wall, so the half with less food got more grazers than its food called for. With no grazers, both halves lived in 6 of 6 runs. Grazers are now counted room by room, and both halves lived in 11 of 12.
+
+**Found.** The halves split into armor and hunters. Median gap between halves, wall vs control: shells 16 vs 4 points, swimmers + eyes + mouths 21 vs 5 points. In 9 of the 11 dishes, the half with more shells had fewer hunting cells. Either half can end up as either.
