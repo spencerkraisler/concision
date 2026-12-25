@@ -58,6 +58,7 @@ node div.js                      # DNA distance and diversity
 node crush.js                    # overlap between bodies and grazers
 node stretch.js                  # how far joined cells get pulled apart
 node traj.js 60000 3 GERM=3      # average size over time for some settings
+node color.js                    # the random walk of lineage colors over the sphere
 node walls.js                    # nothing gets into or through a wall
 python3 ui.py                    # the page, in Chrome through Playwright
 python3 walls_ui.py              # the wall pen

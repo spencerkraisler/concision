@@ -1,7 +1,7 @@
 var BD=(function(){
 // Life cycle: a loose germ cell settles and becomes the core of a new body. The body grows from its DNA, a plan that says where each cell goes
 // and what it does, and grows new germ cells at the tips of its limbs. With enough energy and room, a germ cell splits off and drifts away.
-const P={SIZE:200,HSTEP:14,WRAP:1,GRAZ:12,LIGHT:0.12,UPK:0.015,SWIM:8,HARD:0.9,BITE:5,MOUTH:1.6,SMELL:14,SEE:18,SULK:25,GSPD:1,MU:0.02,MUMIN:0.005,DRIFT:0.2,PUSH:0.45,VMAX:1,ROOM:6,MEAT:0.7,CHEW:5,KIN:0.1,GERM:12,LIFE:2000,BODIES:200,AGECOST:0.5};
+const P={SIZE:200,HSTEP:30,WRAP:1,GRAZ:12,LIGHT:0.12,UPK:0.015,SWIM:8,HARD:0.9,BITE:5,MOUTH:1.6,SMELL:14,SEE:18,SULK:25,GSPD:1,MU:0.02,MUMIN:0.005,DRIFT:0.2,PUSH:0.45,VMAX:1,ROOM:6,MEAT:0.7,CHEW:5,KIN:0.1,GERM:12,LIFE:2000,BODIES:200,AGECOST:0.5};
 const RC=0.9,SP=1.75,GR=3.4;   // cell radius, spacing between joined cells, grazer radius
 let SX=0,SY=0,HX2=0,HY2=0,NX=0,NY=0,HS=0,CX=0,CY=0,MAX=0,NB=null,WC=null,WR0=null;   // dish width, height and their halves; search grid columns, rows, smallest box side, box size; room for cells; neighbor table
 // P.SIZE is the dish width; the height is one and a half times that. Boxes are a little wider than one cell, so touching cells are always in neighboring boxes.
@@ -138,9 +138,12 @@ W.editGene=function(G,i,host,spot){const r=this.rnd,ri=n=>Math.floor(r()*n),g=G[
   else if(z<.83)g[5]=ri(6);                                                   // new direction
   else if(z<.92||!i)g[4]=spot(G,g[3]);                                         // new spot on the same limb
   else{g[3]=host(G,i);g[4]=spot(G,g[3])}};                       // moves to another limb
-// Lineage color, as in Nature: two angles on a torus. hue is the color itself; tone moves lightness and strength together.
-// A child whose DNA changed takes one random step in each, up to P.HSTEP degrees either way. An exact copy keeps its parent's color.
-W.egg=function(d,x,y,mom){const drift=a=>d===mom.dna?a:(a+(this.rnd()-.5)*2*P.HSTEP+360)%360,p=plan(d),b={id:++this.ids,dna:d,plan:p,c:new Int32Array(p.length).fill(-1),n:0,E:p.D[1],egg:0,phi:this.rnd()*6.2832,x,y,gen:mom?mom.gen+1:0,mu:Math.min(.5,Math.max(P.MUMIN,mom?mom.mu*Math.exp(P.DRIFT*this.gauss()):P.MU)),mom:mom?mom.id:0,hue:mom?drift(mom.hue):145,tone:mom?drift(mom.tone):0,age:0,rec:{kids:0,gk:0,par:mom?mom.rec:null},regrown:0,eats:0,born:this.t,wait:0,flee:0,inc:0,out:0,had:new Uint8Array(p.length),busy:this.t+BUSY,idle:0,again:0,dir:null,bent:0,wall:false,air:0,goal:-1,C:1,Q:0,dead:false};
+// Lineage color: a point on a sphere of colors, kept as a unit vector [x, y, z]. A child whose DNA changed takes one random step over the sphere:
+// a direction with no preference, and a turn whose root mean square is P.HSTEP degrees. An exact copy keeps its parent's color.
+// Every point of the sphere is alike for this walk, the poles included, because it never uses angles as coordinates.
+W.hop=function(p){const g=[this.gauss(),this.gauss(),this.gauss()],r=g[0]*p[0]+g[1]*p[1]+g[2]*p[2],t=g.map((v,i)=>v-r*p[i]),l=Math.hypot(t[0],t[1],t[2])||1,a=l*P.HSTEP*Math.PI/180/Math.SQRT2,q=p.map((v,i)=>v*Math.cos(a)+t[i]/l*Math.sin(a)),m=Math.hypot(q[0],q[1],q[2]);return q.map(v=>v/m)};
+const GREEN=[Math.cos(145*Math.PI/180),Math.sin(145*Math.PI/180),0];                                                  // where every dish starts
+W.egg=function(d,x,y,mom){const p=plan(d),b={id:++this.ids,dna:d,plan:p,c:new Int32Array(p.length).fill(-1),n:0,E:p.D[1],egg:0,phi:this.rnd()*6.2832,x,y,gen:mom?mom.gen+1:0,mu:Math.min(.5,Math.max(P.MUMIN,mom?mom.mu*Math.exp(P.DRIFT*this.gauss()):P.MU)),mom:mom?mom.id:0,tint:!mom?GREEN:d===mom.dna?mom.tint:this.hop(mom.tint),age:0,rec:{kids:0,gk:0,par:mom?mom.rec:null},regrown:0,eats:0,born:this.t,wait:0,flee:0,inc:0,out:0,had:new Uint8Array(p.length),busy:this.t+BUSY,idle:0,again:0,dir:null,bent:0,wall:false,air:0,goal:-1,C:1,Q:0,dead:false};
   this.B.push(b);this.put(b,0,x,y);this.births++;return b};
 W.put=function(b,k,x,y){if(!this.free.length)return false;const i=this.free.pop();if(i>=this.top)this.top=i+1;if(!P.WRAP){x=Math.min(SX-RC,Math.max(RC,x));y=Math.min(SY-RC,Math.max(RC,y))}this.x[i]=x;this.y[i]=y;this.wx[i]=wrX(x);this.wy[i]=wrY(y);this.fx[i]=this.fy[i]=0;this.on[i]=1;this.cd[i]=0;this.own[i]=b;this.oid[i]=b.id;this.ty[i]=b.plan.T[k];this.part[i]=k;b.c[k]=i;b.n++;this.n++;this.tally(b);return true};
 // recount a body after it gains or loses a cell: how many of each type, where its middle is in the plan, and how far out it reaches

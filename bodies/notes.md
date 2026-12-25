@@ -30,3 +30,11 @@ Only the first three are clearly outside the noise. Without grazers, size was st
 After the snag fix below, two of those seeds gave 27 and 26 at 60,000 ticks (28 to 30 on average at that point before), with 5,200 cells and 1.5 ms per tick. That gap is within the noise.
 
 **Bug fixed.** A fleeing body with a grazer caught between its limbs kept pulling, and joined cells could stretch to 8 apart instead of 1.75. A snagged body now stops swimming until its shape recovers. The most seen since is 3.3, for at most 7 ticks (`tests/stretch.js`).
+
+## 2026-12-24: Lineage colors on a sphere
+
+**Question.** Lineage colors looked 1-dimensional, though they lived on a torus (hue, tone).
+
+**Found.** Colors of a whole dish spread only about 0.05 to 0.09 along their widest direction in OKLab (a and b doubled), out of a space about 0.4 wide. One of the two torus directions was nearly pure lightness.
+
+**Done.** A color is now a unit vector on a round sphere in OKLab, center L 0.64, radius 0.206 (a and b doubled), about the largest that fits in sRGB. Each changed child takes an isotropic step, 30 degrees root mean square. Repainting two recorded family trees, the second widest spread went from 0.055 and 0.026 to 0.115 and 0.088 (measured with center 0.68, radius 0.218).

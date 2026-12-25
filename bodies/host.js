@@ -21,7 +21,7 @@ function Host(send,later){const P=BD.P,CODE='GLSFEM';let w=new BD.World(),run=fa
     let c=0;for(const q of w.B)if(q.plan===b.plan||q.dna===b.dna)c++;o.same=c;if(full){o.dna=b.dna;o.mu=b.mu}return o}
   // a picture of the dish: cell positions, types, a value to color by, the links between cells, and the grazers
   function frame(m){const T=w.n,xy=new Float32Array(T*2),ty=new Uint8Array(T),line=m.mode==='line',tones=line?new Int32Array(w.B.length):null,val=m.mode==='cell'?null:line?new Uint16Array(T):new Uint8Array(T),ln=m.links?new Float32Array(T*12):null;let k=0,l=0,z=0;const x=w.x,y=w.y;
-    for(const b of w.B){const c=b.c,pl=b.plan;let v=0;if(val)v=m.mode==='size'?Math.min(20,Math.round(Math.log2(b.n)/6*20)):m.mode==='fit'?Math.min(20,Math.round(Math.log2(1+b.rec.gk)/6*20)):z;if(line)tones[z++]=Math.round(b.hue)%360*360+Math.round(b.tone)%360;
+    for(const b of w.B){const c=b.c,pl=b.plan;let v=0;if(val)v=m.mode==='size'?Math.min(20,Math.round(Math.log2(b.n)/6*20)):m.mode==='fit'?Math.min(20,Math.round(Math.log2(1+b.rec.gk)/6*20)):z;if(line){const q=b.tint.map(v=>Math.round((v+1)*511.5));tones[z++]=q[0]<<20|q[1]<<10|q[2]}
       for(let j=0;j<c.length;j++){const i=c[j];if(i<0)continue;xy[k*2]=x[i];xy[k*2+1]=y[i];ty[k]=b.n===1?6:pl.T[j];if(val)val[k]=v;k++;
         if(ln)for(const o of pl[j].n)if(o<j&&c[o]>=0){ln[l++]=x[i];ln[l++]=y[i];ln[l++]=x[c[o]];ln[l++]=y[c[o]]}}}
     const g=new Float32Array(w.g.length*3);w.g.forEach((q,i)=>{g[i*3]=q.x;g[i*3+1]=q.y;g[i*3+2]=q.a});

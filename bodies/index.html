@@ -32,15 +32,15 @@ canvas#port{background:transparent}.key{display:flex;flex-wrap:wrap;gap:4px 14px
 .menus{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:6px;margin:8px auto 0;width:min(100%,max(300px,calc((100dvh - 197px)*2/3)))}.menu{position:relative}
 .menu>button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;white-space:nowrap}.menu>button{padding:0 11px;font-size:14px}#wB{padding:0 11px;font-size:14px}.menu>button span{overflow:hidden;text-overflow:ellipsis}.menus.w{display:flex;gap:6px}.menus.w>button{padding:0 11px;font-size:14px}.menus.w .seg{flex:1}.menu>button::after{content:"";width:8px;height:8px;flex:none;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}
 .pop{position:absolute;bottom:calc(100% + 6px);left:0;right:0;z-index:6;background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:5px;box-shadow:0 6px 22px #0003}
-.pop button{width:100%;border:0;border-radius:10px;background:transparent;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;text-align:left}.pop button[aria-pressed=true]{background:var(--card)}.pop b{font-variant-numeric:tabular-nums}.pop .key{margin:6px 10px 5px}
+.pop button{width:100%;border:0;border-radius:10px;background:transparent;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;text-align:left}.pop button[aria-pressed=true]{background:var(--card)}.pop b{font-variant-numeric:tabular-nums}.pop .key{margin:6px 10px 5px}#mP{right:auto;min-width:100%}#atlas{width:250px;height:124px}
 #dish{aspect-ratio:2/3;touch-action:none;cursor:pointer;border-radius:12px}#all{position:absolute;top:8px;right:8px;background:var(--bg)}
 .over{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;font-weight:700;font-size:20px}
 </style>
 <section id="t-dish">
 <div class="wrap"><canvas id="dish" role="img" tabindex="0" aria-label="Dish of bodies and grazers. Plus and minus zoom, arrow keys move."></canvas><button id="all" hidden>Show all</button><div class="over" id="over" hidden><span>Every body died.</span><button id="again">Start again</button></div></div>
 <div class="menus" id="mM">
-<div class="menu"><button id="mB" aria-expanded="false" aria-controls="mP"></button><div class="pop" id="mP" hidden><div id="mode"></div><div class="key" id="key"></div></div></div>
-<div class="menu"><button id="sB" aria-expanded="false" aria-controls="sP"></button><div class="pop" id="sP" hidden></div></div>
+<div class="menu"><button id="mB" aria-expanded="false" aria-controls="mP"><span></span></button><div class="pop" id="mP" hidden><div id="mode"></div><div class="key" id="key"></div></div></div>
+<div class="menu"><button id="sB" aria-expanded="false" aria-controls="sP"><span></span></button><div class="pop" id="sP" hidden></div></div>
 <button id="wB">Walls</button>
 </div>
 <div class="menus w" id="wM" hidden><div class="seg" id="pen"><button data-v="1" aria-pressed="true">Draw</button><button data-v="0" aria-pressed="false">Erase</button></div><button id="wU" disabled>Undo</button><button id="wC">Clear</button><button id="wD">Done</button></div>
@@ -86,7 +86,7 @@ canvas#port{background:transparent}.key{display:flex;flex-wrap:wrap;gap:4px 14px
 <section id="t-set" hidden>
 <div class="ctl"><label id="edL">Dish edges</label><div class="seg" id="edge" role="group" aria-labelledby="edL" style="margin:8px 0"><button data-v="1">Wrap around</button><button data-v="0">Closed</button></div><p>With wrap around, anything that leaves one edge comes back at the opposite edge.</p></div>
 <div id="ctls"></div>
-<div class="ctl"><label id="drL">Lineage color drift</label><div class="seg" id="drift" role="group" aria-labelledby="drL" style="margin:8px 0"><button data-v="4">Low</button><button data-v="14">Normal</button><button data-v="30">High</button><button data-v="60">Very high</button></div><p>How far a child's color moves when its DNA changes. Low keeps big families one color. High makes separate lineages easier to tell apart.</p></div>
+<div class="ctl"><label id="drL">Lineage color drift</label><div class="seg" id="drift" role="group" aria-labelledby="drL" style="margin:8px 0"><button data-v="12">Low</button><button data-v="30">Normal</button><button data-v="50">High</button><button data-v="80">Very high</button></div><p>Lineage colors live on a sphere. When a child's DNA changes, its color takes a random step over that sphere. This sets the size of the step. Low keeps big families one color. High makes separate lineages easier to tell apart.</p></div>
 <div class="row"><button id="defs">Restore defaults</button><button id="r0">New dish</button></div>
 </section>
 
@@ -112,7 +112,7 @@ canvas#port{background:transparent}.key{display:flex;flex-wrap:wrap;gap:4px 14px
 <script id="eng">var BD=(function(){
 // Life cycle: a loose germ cell settles and becomes the core of a new body. The body grows from its DNA, a plan that says where each cell goes
 // and what it does, and grows new germ cells at the tips of its limbs. With enough energy and room, a germ cell splits off and drifts away.
-const P={SIZE:200,HSTEP:14,WRAP:1,GRAZ:12,LIGHT:0.12,UPK:0.015,SWIM:8,HARD:0.9,BITE:5,MOUTH:1.6,SMELL:14,SEE:18,SULK:25,GSPD:1,MU:0.02,MUMIN:0.005,DRIFT:0.2,PUSH:0.45,VMAX:1,ROOM:6,MEAT:0.7,CHEW:5,KIN:0.1,GERM:12,LIFE:2000,BODIES:200,AGECOST:0.5};
+const P={SIZE:200,HSTEP:30,WRAP:1,GRAZ:12,LIGHT:0.12,UPK:0.015,SWIM:8,HARD:0.9,BITE:5,MOUTH:1.6,SMELL:14,SEE:18,SULK:25,GSPD:1,MU:0.02,MUMIN:0.005,DRIFT:0.2,PUSH:0.45,VMAX:1,ROOM:6,MEAT:0.7,CHEW:5,KIN:0.1,GERM:12,LIFE:2000,BODIES:200,AGECOST:0.5};
 const RC=0.9,SP=1.75,GR=3.4;   // cell radius, spacing between joined cells, grazer radius
 let SX=0,SY=0,HX2=0,HY2=0,NX=0,NY=0,HS=0,CX=0,CY=0,MAX=0,NB=null,WC=null,WR0=null;   // dish width, height and their halves; search grid columns, rows, smallest box side, box size; room for cells; neighbor table
 // P.SIZE is the dish width; the height is one and a half times that. Boxes are a little wider than one cell, so touching cells are always in neighboring boxes.
@@ -249,9 +249,12 @@ W.editGene=function(G,i,host,spot){const r=this.rnd,ri=n=>Math.floor(r()*n),g=G[
   else if(z<.83)g[5]=ri(6);                                                   // new direction
   else if(z<.92||!i)g[4]=spot(G,g[3]);                                         // new spot on the same limb
   else{g[3]=host(G,i);g[4]=spot(G,g[3])}};                       // moves to another limb
-// Lineage color, as in Nature: two angles on a torus. hue is the color itself; tone moves lightness and strength together.
-// A child whose DNA changed takes one random step in each, up to P.HSTEP degrees either way. An exact copy keeps its parent's color.
-W.egg=function(d,x,y,mom){const drift=a=>d===mom.dna?a:(a+(this.rnd()-.5)*2*P.HSTEP+360)%360,p=plan(d),b={id:++this.ids,dna:d,plan:p,c:new Int32Array(p.length).fill(-1),n:0,E:p.D[1],egg:0,phi:this.rnd()*6.2832,x,y,gen:mom?mom.gen+1:0,mu:Math.min(.5,Math.max(P.MUMIN,mom?mom.mu*Math.exp(P.DRIFT*this.gauss()):P.MU)),mom:mom?mom.id:0,hue:mom?drift(mom.hue):145,tone:mom?drift(mom.tone):0,age:0,rec:{kids:0,gk:0,par:mom?mom.rec:null},regrown:0,eats:0,born:this.t,wait:0,flee:0,inc:0,out:0,had:new Uint8Array(p.length),busy:this.t+BUSY,idle:0,again:0,dir:null,bent:0,wall:false,air:0,goal:-1,C:1,Q:0,dead:false};
+// Lineage color: a point on a sphere of colors, kept as a unit vector [x, y, z]. A child whose DNA changed takes one random step over the sphere:
+// a direction with no preference, and a turn whose root mean square is P.HSTEP degrees. An exact copy keeps its parent's color.
+// Every point of the sphere is alike for this walk, the poles included, because it never uses angles as coordinates.
+W.hop=function(p){const g=[this.gauss(),this.gauss(),this.gauss()],r=g[0]*p[0]+g[1]*p[1]+g[2]*p[2],t=g.map((v,i)=>v-r*p[i]),l=Math.hypot(t[0],t[1],t[2])||1,a=l*P.HSTEP*Math.PI/180/Math.SQRT2,q=p.map((v,i)=>v*Math.cos(a)+t[i]/l*Math.sin(a)),m=Math.hypot(q[0],q[1],q[2]);return q.map(v=>v/m)};
+const GREEN=[Math.cos(145*Math.PI/180),Math.sin(145*Math.PI/180),0];                                                  // where every dish starts
+W.egg=function(d,x,y,mom){const p=plan(d),b={id:++this.ids,dna:d,plan:p,c:new Int32Array(p.length).fill(-1),n:0,E:p.D[1],egg:0,phi:this.rnd()*6.2832,x,y,gen:mom?mom.gen+1:0,mu:Math.min(.5,Math.max(P.MUMIN,mom?mom.mu*Math.exp(P.DRIFT*this.gauss()):P.MU)),mom:mom?mom.id:0,tint:!mom?GREEN:d===mom.dna?mom.tint:this.hop(mom.tint),age:0,rec:{kids:0,gk:0,par:mom?mom.rec:null},regrown:0,eats:0,born:this.t,wait:0,flee:0,inc:0,out:0,had:new Uint8Array(p.length),busy:this.t+BUSY,idle:0,again:0,dir:null,bent:0,wall:false,air:0,goal:-1,C:1,Q:0,dead:false};
   this.B.push(b);this.put(b,0,x,y);this.births++;return b};
 W.put=function(b,k,x,y){if(!this.free.length)return false;const i=this.free.pop();if(i>=this.top)this.top=i+1;if(!P.WRAP){x=Math.min(SX-RC,Math.max(RC,x));y=Math.min(SY-RC,Math.max(RC,y))}this.x[i]=x;this.y[i]=y;this.wx[i]=wrX(x);this.wy[i]=wrY(y);this.fx[i]=this.fy[i]=0;this.on[i]=1;this.cd[i]=0;this.own[i]=b;this.oid[i]=b.id;this.ty[i]=b.plan.T[k];this.part[i]=k;b.c[k]=i;b.n++;this.n++;this.tally(b);return true};
 // recount a body after it gains or loses a cell: how many of each type, where its middle is in the plan, and how far out it reaches
@@ -437,7 +440,7 @@ function Host(send,later){const P=BD.P,CODE='GLSFEM';let w=new BD.World(),run=fa
     let c=0;for(const q of w.B)if(q.plan===b.plan||q.dna===b.dna)c++;o.same=c;if(full){o.dna=b.dna;o.mu=b.mu}return o}
   // a picture of the dish: cell positions, types, a value to color by, the links between cells, and the grazers
   function frame(m){const T=w.n,xy=new Float32Array(T*2),ty=new Uint8Array(T),line=m.mode==='line',tones=line?new Int32Array(w.B.length):null,val=m.mode==='cell'?null:line?new Uint16Array(T):new Uint8Array(T),ln=m.links?new Float32Array(T*12):null;let k=0,l=0,z=0;const x=w.x,y=w.y;
-    for(const b of w.B){const c=b.c,pl=b.plan;let v=0;if(val)v=m.mode==='size'?Math.min(20,Math.round(Math.log2(b.n)/6*20)):m.mode==='fit'?Math.min(20,Math.round(Math.log2(1+b.rec.gk)/6*20)):z;if(line)tones[z++]=Math.round(b.hue)%360*360+Math.round(b.tone)%360;
+    for(const b of w.B){const c=b.c,pl=b.plan;let v=0;if(val)v=m.mode==='size'?Math.min(20,Math.round(Math.log2(b.n)/6*20)):m.mode==='fit'?Math.min(20,Math.round(Math.log2(1+b.rec.gk)/6*20)):z;if(line){const q=b.tint.map(v=>Math.round((v+1)*511.5));tones[z++]=q[0]<<20|q[1]<<10|q[2]}
       for(let j=0;j<c.length;j++){const i=c[j];if(i<0)continue;xy[k*2]=x[i];xy[k*2+1]=y[i];ty[k]=b.n===1?6:pl.T[j];if(val)val[k]=v;k++;
         if(ln)for(const o of pl[j].n)if(o<j&&c[o]>=0){ln[l++]=x[i];ln[l++]=y[i];ln[l++]=x[c[o]];ln[l++]=y[c[o]]}}}
     const g=new Float32Array(w.g.length*3);w.g.forEach((q,i)=>{g[i*3]=q.x;g[i*3+1]=q.y;g[i*3+2]=q.a});
@@ -466,7 +469,7 @@ function Host(send,later){const P=BD.P,CODE='GLSFEM';let w=new BD.World(),run=fa
 <script>{
 const $=i=>document.getElementById(i),P=BD.P,DEF={...P};
 const CT=[['SIZE','Dish width',100,300,20,1,'The dish is one and a half times as tall as it is wide. Used when a new dish starts.'],['BODIES','Body cap',10,2000,10,1,'The most bodies the dish can hold. When it is full, no germ cell can split off until a body dies.'],['GRAZ','Grazers per 1,000 cells',0,40,1,1,'Grazers come and go with their food.'],['GSPD','Grazer speed',.1,1.5,.05,1,'Distance moved per tick. A cell is 1.8 wide.'],['VMAX','Top swim speed',0,2,.1,1,'Distance per tick for a body with enough swimmers. To escape, it has to beat the grazer speed.'],['MOUTH','Bite size',1,6,.1,1,'How far a bite reaches around the cell it hits. At 1, it takes one cell.'],['HARD','Shell strength',0,99,1,100,'Percent chance that a shell holds against a bite, from a grazer or a mouth.'],['MEAT','Energy from a bite',0,100,5,100,'Percent of the eaten cell’s energy that the mouth’s body keeps.'],['CHEW','Mouth rest time',1,60,1,1,'Ticks a mouth waits between bites.'],['KIN','Starting kin limit (%)',0,100,5,100,'Used when a new dish starts. A mouth spares bodies whose DNA differs by this much or less. After that, it evolves.'],['GERM','Price of a germ cell',1,20,.5,1,'Energy needed to grow one. Any other cell costs 1. A body stores 2 per cell, so a higher price needs a bigger body.'],['ROOM','Room to split off',2,12,.5,1,'Open water a germ cell needs around the place where it lands. Higher values make a sparser dish.'],['LIGHT','Light',2,25,.5,100,'Energy every leaf earns per 100 ticks. A body needs enough leaves to pay the upkeep of all its cells.'],['UPK','Upkeep',.5,8,.1,100,'Energy each cell costs per 100 ticks.'],['LIFE','Starting life span',300,5000,100,1,'Used when a new dish starts. After that, each organism inherits its own, and it evolves.'],['AGECOST','Price of a long life',0,2,.1,1,'Extra energy a germ cell costs for every 1,000 ticks of life span.'],['MU','Starting mutation chance (%)',0,20,.5,100,'Used when a new dish starts. After that, each body inherits its own, and it evolves.'],['MUMIN','Lowest mutation chance (%)',0,5,.1,100,'Mutation chance can never evolve below this.']];
-try{const s=JSON.parse(localStorage.getItem('bodies7-set')||'{}');for(const c of CT)if(Number.isFinite(s[c[0]]))P[c[0]]=s[c[0]];if(s.WRAP===0)P.WRAP=0;if([4,30,60].includes(s.HSTEP))P.HSTEP=s.HSTEP}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('bodies7-set')||'{}');for(const c of CT)if(Number.isFinite(s[c[0]]))P[c[0]]=s[c[0]];if(s.WRAP===0)P.WRAP=0;if([12,50,80].includes(s.HSTEP))P.HSTEP=s.HSTEP}catch(e){}
 const save=()=>{try{const o={};for(const c of CT)if(P[c[0]]!==DEF[c[0]])o[c[0]]=P[c[0]];if(!P.WRAP)o.WRAP=0;if(P.HSTEP!==DEF.HSTEP)o.HSTEP=P.HSTEP;localStorage.setItem('bodies7-set',JSON.stringify(o))}catch(e){}};
 // what the sim thread last sent: `pic` is the newest picture, `sel` the chosen body
 let pic=null,fresh=false,need=true,waiting=false,V={x:0,y:0,z:1},follow=false,SX=P.SIZE,SY=P.SIZE*1.5,run=!matchMedia('(prefers-reduced-motion:reduce)').matches,spd=6,mode='cell',tab='dish',sel=null,view='plan',step=1,anim=0,C={},frame=0;
@@ -486,11 +489,20 @@ function pixels(g,f,colors,kd,r){const W=g.canvas.width,H=g.canvas.height;if(!sh
   for(let i=0;i<f.n;i++){const X=Math.round(offX(xy[i*2])*kd+cx),Y=Math.round(offY(xy[i*2+1])*kd+cy);if(X<-n-2||Y<-n-2||X>W+n+2||Y>H+n+2)continue;const c=pal[key[i]];put(X,Y,c);
     if(wr&&V.z<1.1){const ax=X<n?TX:X>W-n?-TX:0,ay=Y<n?TY:Y>H-n?-TY:0;if(ax)put(Math.round(X+ax),Y,c);if(ay)put(X,Math.round(Y+ay),c);if(ax&&ay)put(Math.round(X+ax),Math.round(Y+ay),c)}}
   g.putImageData(shot.img,0,0)}
-// lineage colors, copied from Nature: a point on a torus, (hue, tone), turned into an OKLCH color
+// Lineage colors: a unit vector (x, y, z) on a sphere inside the OKLab color space, where distance is close to how different two colors look.
+// z is lightness, x is green to red and y is blue to yellow. The radius counts x and y double, the usual weighting for color differences.
+// This is about the largest round sphere that fits in what every screen can show, kept clear of the page's own light background.
 function oklch(L,C,H){const h=H*Math.PI/180,a=C*Math.cos(h),b=C*Math.sin(h),l=(L+0.3963377774*a+0.2158037573*b)**3,m=(L-0.1055613458*a-0.0638541728*b)**3,s=(L-0.0894841775*a-1.2914855480*b)**3;
   const f=x=>{x=Math.max(0,Math.min(1,x));return Math.round(255*(x<=0.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-0.055))};
   return [f(4.0767416621*l-3.3077115913*m+0.2309699292*s),f(-1.2684380046*l+2.6097574011*m-0.3413193965*s),f(-0.0041960863*l-0.7034186147*m+1.7076147010*s)]}
-const TC=new Map();function torus(k){let c=TC.get(k);if(c)return c;if(TC.size>20000)TC.clear();const f=k%360*Math.PI/180,[r,g,b]=oklch(0.66+0.19*Math.sin(f),0.066+0.03*Math.cos(f),Math.floor(k/360));c={css:`rgb(${r} ${g} ${b})`,px:(255<<24|b<<16|g<<8|r)>>>0};TC.set(k,c);return c}
+const BALL=.206,MID=.64,tint=(x,y,z)=>oklch(MID+BALL*z,BALL/2*Math.hypot(x,y),Math.atan2(y,x)*180/Math.PI);
+const unpack=k=>[(k>>>20)/511.5-1,(k>>>10&1023)/511.5-1,(k&1023)/511.5-1];
+const TC=new Map();function ball(k){let c=TC.get(k);if(c)return c;if(TC.size>20000)TC.clear();const[r,g,b]=tint(...unpack(k));c={css:`rgb(${r} ${g} ${b})`,px:(255<<24|b<<16|g<<8|r)>>>0};TC.set(k,c);return c}
+// the color menu's map: both halves of the sphere, seen from the light pole and the dark pole, with a dot for every living body
+let globe=null;function atlas(){const c=$('atlas');if(!c||c.closest('[hidden]'))return;const[g,W,H]=fit(c),R=Math.min(H/2-2,W/4-4),d=c.width/W;
+  if(!globe||globe.d!==d||globe.R!==R){const n=Math.ceil(2*R*d),k=document.createElement('canvas');k.width=2*n;k.height=n;const q=k.getContext('2d'),im=q.createImageData(2*n,n);for(let s=0;s<2;s++)for(let v=0;v<n;v++)for(let u=0;u<n;u++){const X=(u+.5)*2/n-1,Y=1-(v+.5)*2/n,r2=X*X+Y*Y;if(r2>1)continue;const h=Math.sqrt(2-r2),z=(1-r2)*(s?-1:1),i=(v*2*n+s*n+u)*4,q3=tint(X*h,Y*h,z);im.data[i]=q3[0];im.data[i+1]=q3[1];im.data[i+2]=q3[2];im.data[i+3]=255*Math.min(1,(1-Math.sqrt(r2))*n/2)}q.putImageData(im,0,0);globe={d,R,k}}
+  const L=[W/4,3*W/4];g.drawImage(globe.k,0,0,globe.k.width/2,globe.k.height,L[0]-R,H/2-R,2*R,2*R);g.drawImage(globe.k,globe.k.width/2,0,globe.k.width/2,globe.k.height,L[1]-R,H/2-R,2*R,2*R);
+  const t=pic&&pic.f&&pic.f.tones;if(t)for(const e of t){const[x,y,z]=unpack(e),h=1/Math.sqrt(1+Math.abs(z)),X=L[z<0?1:0]+R*x*h,Y=H/2-R*y*h;g.fillStyle='#fff';g.beginPath();g.arc(X,Y,2.1,0,7);g.fill();g.fillStyle='#111';g.beginPath();g.arc(X,Y,1.3,0,7);g.fill()}}
 // offsets from the middle of the view, by the shortest way round when the dish wraps
 const offX=x=>{const d=x-V.x;return pic.WRAP?d-SX*Math.round(d/SX):d},offY=y=>{const d=y-V.y;return pic.WRAP?d-SY*Math.round(d/SY):d};
 function around(x,y,m,f){const xs=[x],ys=[y];if(pic.WRAP){if(x>SX/2-m)xs.push(x-SX);else if(x<m-SX/2)xs.push(x+SX);if(y>SY/2-m)ys.push(y-SY);else if(y<m-SY/2)ys.push(y+SY)}for(const a of xs)for(const b of ys)f(a,b)}
@@ -504,7 +516,7 @@ const keepWalls=()=>{try{if(!rock||!rock.n){localStorage.removeItem('bodies-wall
 function oldWalls(){try{const o=JSON.parse(localStorage.getItem('bodies-walls'));if(!o||!(o.w>0&&o.w<=400)||o.h!==o.w*1.5)return;const s=atob(o.s),g=new Uint8Array(o.w*o.h);for(let i=0;i<g.length;i++)g[i]=s.charCodeAt(i>>3)>>(i&7)&1;return{w:o.w,g}}catch(e){}}
 function dish(){const[g,W,H]=fit($('dish')),f=pic&&pic.f;g.fillStyle=C.card;g.fillRect(0,0,W,H);if(!f)return;const k=W/SX*V.z,d=g.canvas.width/W,hw=W/2,hh=H/2,mx=hw/k+1,my=hh/k+1;
   if(f.ln&&k>=2.6){g.strokeStyle=C.ink;g.globalAlpha=.55;g.lineWidth=Math.max(1,.5*k);g.beginPath();const l=f.ln;for(let i=0;i<l.length;i+=4){const x=offX(l[i]),y=offY(l[i+1]),u=l[i+2]-l[i],v=l[i+3]-l[i+1];around(x,y,3,(a,b)=>{if(Math.abs(a)>mx+2||Math.abs(b)>my+2)return;g.moveTo(a*k+hw,b*k+hh);g.lineTo((a+u)*k+hw,(b+v)*k+hh)})}g.stroke();g.globalAlpha=1}
-  g.setTransform(1,0,0,1,0,0);const r=Math.max(1,Math.round(BD.RC*k*.92*d*4)/4),tones=f.tones?Array.from(f.tones,torus):f.val?RS:['C','L','S','F','E','M','G'].map(c=>C[c]),tiny=!f.ln||k<2.6,kd=k*d,cx=hw*d,cy=hh*d,xy=f.xy,key=f.val||f.ty;if(tiny)pixels(g,f,tones,k*d,r);else if(f.tones){const L=[];for(let i=0;i<f.n;i++)around(offX(xy[i*2]),offY(xy[i*2+1]),1,(a,b)=>{if(Math.abs(a)<mx&&Math.abs(b)<my)L.push([a*kd+cx,b*kd+cy,tones[key[i]].css])});discs(g,L,r)}   // hundreds of colors: draw them color by color
+  g.setTransform(1,0,0,1,0,0);const r=Math.max(1,Math.round(BD.RC*k*.92*d*4)/4),tones=f.tones?Array.from(f.tones,ball):f.val?RS:['C','L','S','F','E','M','G'].map(c=>C[c]),tiny=!f.ln||k<2.6,kd=k*d,cx=hw*d,cy=hh*d,xy=f.xy,key=f.val||f.ty;if(tiny)pixels(g,f,tones,k*d,r);else if(f.tones){const L=[];for(let i=0;i<f.n;i++)around(offX(xy[i*2]),offY(xy[i*2+1]),1,(a,b)=>{if(Math.abs(a)<mx&&Math.abs(b)<my)L.push([a*kd+cx,b*kd+cy,tones[key[i]].css])});discs(g,L,r)}   // hundreds of colors: draw them color by color
   else{const pal=tones.map(c=>stamp(c,r)),e=pal[0].width/2,wr=pic.WRAP,ex=SX/2-1,ey=SY/2-1;
   for(let i=0;i<f.n;i++){const x=offX(xy[i*2]),y=offY(xy[i*2+1]),s=pal[key[i]];if(wr&&(x>ex||x<-ex||y>ey||y<-ey))around(x,y,1,(a,b)=>g.drawImage(s,a*kd+cx-e,b*kd+cy-e));else if(x<mx&&x>-mx&&y<my&&y>-my)g.drawImage(s,x*kd+cx-e,y*kd+cy-e)}}
   g.setTransform(d,0,0,d,0,0);const R=BD.GR*k*.86,q=f.g,hairs=R<7?12:20;g.strokeStyle=g.fillStyle=C.off;g.lineWidth=Math.max(.8,.25*k);
@@ -548,16 +560,18 @@ function histo(){const[g,W,H]=fit($('gH')),E=[1,2,4,8,16,32,64],N=['1','2–3','
   const T=20,B=42,L=44,bw=(W-L-8)/7,Y=v=>T+(H-T-B)*(1-v);g.font='13px "Instrument Sans",sans-serif';g.lineWidth=1;g.strokeStyle=C.line;g.fillStyle=C.mut;g.textBaseline='middle';g.textAlign='right';for(const v of[0,.25,.5,.75,1]){g.beginPath();g.moveTo(L,Y(v));g.lineTo(W-8,Y(v));g.stroke();g.fillText(100*v+'%',L-6,Y(v))}
   g.textAlign='center';n.forEach((q,i)=>{const v=q/Math.max(1,pic.s.b),x=L+i*bw;g.fillStyle=C.done;g.fillRect(x+3,Y(v),bw-6,Y(0)-Y(v));g.fillStyle=C.ink;g.fillText(Math.round(100*v)+'%',x+bw/2,Y(v)-9);g.fillStyle=C.mut;g.fillText(N[i],x+bw/2,H-B+13)});g.fillText('Cells in the body',L+(W-L)/2,H-9)}
 function key(){const d=(c,t)=>`<span><i style="background:var(--${c})"></i>${t}</span>`,rp=(a,b)=>`<span>${a}<i class="ramp" style="background:linear-gradient(90deg,${RS[0]},${RS[10]},${RS[20]})"></i>${b}</span>`;
-  $('key').innerHTML=(mode==='cell'?d('C','core')+d('G','germ cell')+d('L','leaf')+d('S','shell')+d('F','swimmer')+d('E','eye')+d('M','mouth'):mode==='size'?rp('1 cell','64 or more'):mode==='fit'?rp('0 grandchildren','63 or more'):'<span>Similar colors are close relatives. Hue and shade both drift.</span>')}
+  $('key').innerHTML=(mode==='cell'?d('C','core')+d('G','germ cell')+d('L','leaf')+d('S','shell')+d('F','swimmer')+d('E','eye')+d('M','mouth'):mode==='size'?rp('1 cell','64 or more'):mode==='fit'?rp('0 grandchildren','63 or more'):'<canvas id="atlas" role="img" aria-label="The sphere of lineage colors, light half and dark half, with a dot for every body"></canvas><span style="width:250px">The light and dark halves of the color sphere. Each dot is a body.</span>');if(mode==='line')atlas()}
 const MO=[['cell','Cell type'],['size','Size'],['fit','Fitness'],['line','Lineage']],ST=[['b','Bodies',0],['avg','Average size',1],['fit','Average fitness',1],['len','Average genes',1]];let st='b',hush=false;
 try{const v=JSON.parse(localStorage.getItem('bodies-view')||'{}');if(MO.some(m=>m[0]===v.mode))mode=v.mode;if(ST.some(m=>m[0]===v.st))st=v.st}catch(e){}
 const keep=()=>{try{localStorage.setItem('bodies-view',JSON.stringify({mode,st}))}catch(e){}};
 $('mode').innerHTML=MO.map(m=>`<button data-m="${m[0]}">${m[1]}</button>`).join('');$('sP').innerHTML=ST.map(m=>`<button data-s="${m[0]}"><span>${m[1]}</span><b></b></button>`).join('');
-function stats(){const s=pic.s;if(!s)return;for(const m of ST){const v=m[2]?s[m[0]].toFixed(m[2]):s[m[0]].toLocaleString();$('sP').querySelector(`[data-s=${m[0]}] b`).textContent=v;if(m[0]===st)$('sB').innerHTML='<span>'+m[1].replace(/^Average (.)/,(_,c)=>c.toUpperCase())+': '+v+'</span>'}}
+// change the words only: replacing the element under a finger would lose the tap
+const label=(b,t)=>{const e=$(b).firstElementChild;if(e.textContent!==t)e.textContent=t};
+function stats(){const s=pic.s;if(!s)return;for(const m of ST){const v=m[2]?s[m[0]].toFixed(m[2]):s[m[0]].toLocaleString();$('sP').querySelector(`[data-s=${m[0]}] b`).textContent=v;if(m[0]===st)label('sB',m[1].replace(/^Average (.)/,(_,c)=>c.toUpperCase())+': '+v)}}
 const menu=(b,p,on)=>{$(p).hidden=!on;$(b).setAttribute('aria-expanded',on)},shut=()=>{menu('mB','mP',false);menu('sB','sP',false)};
-function picks(){$('mB').innerHTML='<span>Color: '+MO.find(m=>m[0]===mode)[1]+'</span>';press('mode',$('mode').querySelector(`[data-m=${mode}]`));press('sP',$('sP').querySelector(`[data-s=${st}]`))}
+function picks(){label('mB','Color: '+MO.find(m=>m[0]===mode)[1]);press('mode',$('mode').querySelector(`[data-m=${mode}]`));press('sP',$('sP').querySelector(`[data-s=${st}]`))}
 function ui(){$('tick').textContent=pic.t.toLocaleString()+' ticks';$('over').hidden=pic.n>0;$('play').textContent=run?'Pause':'Play';if(tab==='dish')stats()}
-function paint(){if(!pic)return;if(tab==='dish')dish();else if(tab==='org')org();else if(tab==='graphs'&&pic.hist){plot('gA',['avg'],['done']);stack();plot('gK',['kinp'],['done']);plot('gS',['fit'],['done']);plot('gD',['len'],['done']);plot('gV',['div'],['done']);plot('gM',['mup'],['done']);plot('gL',['life'],['done']);plot('gB',['b'],['done']);histo()}ui()}
+function paint(){if(!pic)return;if(tab==='dish'){dish();if(mode==='line')atlas()}else if(tab==='org')org();else if(tab==='graphs'&&pic.hist){plot('gA',['avg'],['done']);stack();plot('gK',['kinp'],['done']);plot('gS',['fit'],['done']);plot('gD',['len'],['done']);plot('gV',['div'],['done']);plot('gM',['mup'],['done']);plot('gL',['life'],['done']);plot('gB',['b'],['done']);histo()}ui()}
 // The sim runs on its own thread. The page asks for one picture at a time and draws it, so a slow dish can't freeze scrolling or taps.
 let tell=()=>{};
 function heard(m){if(m.k==='picked'){if(!m.s)return;pick({...m.s,plan:BD.plan(m.s.dna)});if(tab!=='org'){show('org');scrollTo(0,0)}need=fresh=true;return}
@@ -586,7 +600,7 @@ $('find').onclick=()=>{follow=true;V.z=Math.max(3,V.z);V.x=sel.x;V.y=sel.y;clamp
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b){show(b.dataset.t);scrollTo(0,0)}};
 $('mode').onclick=e=>{const b=e.target.closest('button');if(b){mode=b.dataset.m;picks();key();keep();need=true}};
 $('sP').onclick=e=>{const b=e.target.closest('button');if(b){st=b.dataset.s;picks();keep();shut();paint()}};
-for(const[b,p]of[['mB','mP'],['sB','sP']])$(b).onclick=()=>{const on=$(p).hidden;shut();menu(b,p,on)};
+for(const[b,p]of[['mB','mP'],['sB','sP']])$(b).onclick=()=>{const on=$(p).hidden;shut();menu(b,p,on);if(on)atlas()};
 addEventListener('pointerdown',e=>{if(!e.target.closest('.menu')){hush=!$('mP').hidden||!$('sP').hidden;shut()}else hush=false},true);addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
 $('view').onclick=e=>{const b=e.target.closest('button');if(b){view=b.dataset.v;anim=0;press('view',b);paint()}};
 $('spd').onclick=e=>{const b=e.target.closest('button');if(b){spd=+b.dataset.v;press('spd',b);go()}};
