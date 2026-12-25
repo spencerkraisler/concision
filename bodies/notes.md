@@ -48,3 +48,21 @@ After the snag fix below, two of those seeds gave 27 and 26 at 60,000 ticks (28 
 **Bug found first.** One half died out in 10 of 12 runs. Grazers were counted over the whole dish but could not cross the wall, so the half with less food got more grazers than its food called for. With no grazers, both halves lived in 6 of 6 runs. Grazers are now counted room by room, and both halves lived in 11 of 12.
 
 **Found.** The halves split into armor and hunters. Median gap between halves, wall vs control: shells 16 vs 4 points, swimmers + eyes + mouths 21 vs 5 points. In 9 of the 11 dishes, the half with more shells had fewer hunting cells. Either half can end up as either.
+
+## 2026-12-24: A grazer crash, and who comes back
+
+**Question.** After a spike in grazers, who takes over the empty water?
+
+**Method.** Spencer's settings: closed edges, a wall across the middle, body cap 2,000, light 25, room to split off 4.5, grazers 8. Grazers go to 23 from tick 10,000 to 11,500, then back to 8. Eight seeds, two halves each, to tick 22,000. The control is the same eight seeds with no spike.
+
+**Found.** Averages per half:
+
+| | Before | End of the spike | Tick 22,000 | Control at 22,000 |
+| --- | --- | --- | --- | --- |
+| Bodies | 329 | 225 | 303 | 295 |
+| Shells (% of cells) | 20 | 26 | 31 | 27 |
+| Swimmers, eyes and mouths (%) | 16 | 14 | 16 | 21 |
+
+- Bodies come back almost at once once the grazers are gone.
+- Armor wins the empty water. At the end of the spike, shells were above the control in 15 of 16 halves; at tick 22,000 still in 12 of 16. Hunting cells were below the control in 12 of 16.
+- Body size was no different from the control in the long run.
