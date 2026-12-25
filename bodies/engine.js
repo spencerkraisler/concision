@@ -22,6 +22,15 @@ const setWalls=s=>{WG.fill(0);if(s)WG.set(s.subarray(0,WG.length));flagWalls()};
 // draw (on = 1) or erase (on = 0) along a line: every square whose middle is within r of it
 function brush(x0,y0,x1,y1,r,on){const dx=x1-x0,dy=y1-y0,L=dx*dx+dy*dy;let ch=false;for(let b=Math.floor((Math.min(y0,y1)-r)/WS);b<=(Math.max(y0,y1)+r)/WS;b++)for(let a=Math.floor((Math.min(x0,x1)-r)/WS);a<=(Math.max(x0,x1)+r)/WS;a++){
     const X=(a+.5)*WS-x0,Y=(b+.5)*WS-y0,t=L?Math.max(0,Math.min(1,(X*dx+Y*dy)/L)):0,u=X-t*dx,v=Y-t*dy;if(u*u+v*v>r*r)continue;let c=a,d=b;if(P.WRAP){c=((a%WX)+WX)%WX;d=((b%WY)+WY)%WY}else if(a<0||b<0||a>=WX||b>=WY)continue;if(WG[d*WX+c]!==on){WG[d*WX+c]=on;ch=true}}if(ch)flagWalls();return ch}
+// Fill the bottom `share` of the dish with a random maze and leave the rest open. Corridors are 4 squares wide, just enough for a grazer, and walls are 1.
+// It is carved by a random walk that backs up when stuck, so every part can be reached. A few extra gaps make loops, and five doors lead in from the open water.
+function maze(share,rnd=Math.random){const S=5,nx=Math.floor((WX-1)/S),ny=Math.floor((WY*share-1)/S),x0=(WX-nx*S-1)>>1,y0=WY-ny*S-1,g=new Uint8Array(WX*WY),ri=n=>Math.floor(rnd()*n);
+  for(let y=y0;y<WY;y++)for(let x=0;x<WX;x++)if((y-y0)%S===0||x<=x0||x>=x0+nx*S||(x-x0)%S===0)g[y*WX+x]=1;
+  const gap=(i,j,down)=>{for(let k=1;k<S;k++)g[(y0+j*S+(down?S:k))*WX+x0+i*S+(down?k:S)]=0},seen=new Uint8Array(nx*ny),path=[[ri(nx),ri(ny)]];seen[path[0][1]*nx+path[0][0]]=1;
+  while(path.length){const[i,j]=path[path.length-1],o=[[1,0],[-1,0],[0,1],[0,-1]].filter(([u,v])=>i+u>=0&&j+v>=0&&i+u<nx&&j+v<ny&&!seen[(j+v)*nx+i+u]);if(!o.length){path.pop();continue}
+    const[u,v]=o[ri(o.length)];gap(Math.min(i,i+u),Math.min(j,j+v),v!==0);seen[(j+v)*nx+i+u]=1;path.push([i+u,j+v])}
+  for(let k=0;k<nx*ny*.12;k++)gap(ri(nx-1),ri(ny-1),rnd()<.5);
+  for(let d=0;d<5;d++)gap(Math.floor((d+.5)*nx/5),-1,true);setWalls(g)}
 // is this square a wall? Is this point inside one?
 const sq=(G,a,b)=>{if(P.WRAP){if(a<0)a+=WX;else if(a>=WX)a-=WX;if(b<0)b+=WY;else if(b>=WY)b-=WY}return a>=0&&b>=0&&a<WX&&b<WY&&G[b*WX+a]===1};
 const inWall=(x,y)=>sq(WG,Math.floor(wrX(x)/WS),Math.floor(wrY(y)/WS)),nearWall=(x,y)=>WF[((y/WS)|0)*WX+((x/WS)|0)]===1;
@@ -82,8 +91,8 @@ function World(seed,dna){setSize(P.SIZE);this.rnd=rng(seed==null?Math.random()*4
   this.used=[];this.gap=new Float64Array(256);this.B=[];this.g=[];this.fresh=[];this.dn=this.ds=this.div=0;this.t=0;this.n=0;this.ids=0;this.births=0;this.splits=0;this.aged=0;this.bitten=0;this.starved=0;this.shedN=0;this.regrown=0;this.hist=[];this.every=100;
   this.air=[];{const s=this.open(SX/2,SY/2);if(s)this.egg(dna||start(),s[0],s[1],null)}this.setGraz();this.record()}
 const W=World.prototype,TURN=[0,.65,-.65,1.3,-1.3],TC=TURN.map(Math.cos),TS=TURN.map(Math.sin);
-// the open spot nearest to (x, y)
-W.open=function(x,y){if(!WN)return[x,y];for(let r=0;r<SY;r+=1.5)for(let a=0;a<6.28;a+=r?1.5/r:7){const u=x+r*Math.cos(a),v=y+r*Math.sin(a);if(u>2&&v>2&&u<SX-2&&v<SY-2&&!onWall(u,v,2))return[u,v]}return null};
+// a start near (x, y), in the most open water there is: 20 clear of every wall if it can, else less
+W.open=function(x,y){if(!WN)return[x,y];for(const m of[20,10,5,2])for(let r=0;r<SY;r+=1.5)for(let a=0;a<6.28;a+=r?1.5/r:7){const u=x+r*Math.cos(a),v=y+r*Math.sin(a);if(u>2&&v>2&&u<SX-2&&v<SY-2&&!onWall(u,v,m))return[u,v]}return null};
 // Draw or erase a stretch of wall. Cells caught under a new wall are crushed, and a grazer is pushed out or, if it doesn't fit, removed.
 W.draw=function(x0,y0,x1,y1,r,on){if(!brush(x0,y0,x1,y1,r,on))return false;this.squash();return true};
 W.squash=function(){const m=[];for(const b of this.B)b.busy=this.t+BUSY;if(!WN)return;for(let i=0;i<this.top;i++)if(this.on[i]&&inWall(this.wx[i],this.wy[i]))m.push(i,this.own[i]);
@@ -312,5 +321,5 @@ const distance=(A,B)=>gap(A,flat(A),B,flat(B));
 W.sample=function(){const N=this.B.length;if(N<2){this.dn=this.ds=0;this.div=0;return}for(let k=0;k<4;k++){const i=Math.floor(this.rnd()*N);let j=Math.floor(this.rnd()*(N-1));if(j>=i)j++;const a=this.B[i].plan,b=this.B[j].plan;this.ds+=a===b?0:gap(a.D,a.genes,b.D,b.genes);this.dn++}};
 W.diversity=function(){const B=this.B,N=B.length;let s=0;for(let i=0;i<N;i++)for(let j=i+1;j<N;j++)if(B[i].plan!==B[j].plan)s+=gap(B[i].plan.D,B[i].plan.genes,B[j].plan.D,B[j].plan.genes);return N<2?0:2*s/(N*(N-1))};
 W.record=function(){const o=this.stats();if(this.dn>=400){this.div=100*this.ds/this.dn;this.dn=this.ds=0}o.div=this.div;this.hist.push(o);if(this.hist.length>600){this.hist=this.hist.filter((_,i)=>i%2===0);this.every*=2}};
-return{get SX(){return SX},get SY(){return SY},get MAX(){return MAX},setSize,setWalls,inWall,WS,get WX(){return WX},get WY(){return WY},get WG(){return WG},get wallV(){return wallV},wrX,wrY,miX,miY,P,RC,GR,COST,germCost,start,NAME,TR,World,grow,plan,distance}})();
+return{get SX(){return SX},get SY(){return SY},get MAX(){return MAX},setSize,setWalls,maze,inWall,WS,get WX(){return WX},get WY(){return WY},get WG(){return WG},get wallV(){return wallV},wrX,wrY,miX,miY,P,RC,GR,COST,germCost,start,NAME,TR,World,grow,plan,distance}})();
 if(typeof module!=='undefined')module.exports=BD;

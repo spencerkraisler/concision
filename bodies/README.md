@@ -31,7 +31,7 @@ Grazers roam the dish and bite cells off. They don't evolve. Life span, mutation
 
 ## Walls
 
-Tap **Walls** under the dish to draw or erase them. Nothing passes, grows, bites, sees or smells through a wall. A cell fits through gaps that a grazer can't.
+Tap **Walls** under the dish to draw or erase them. Nothing passes, grows, bites, sees or smells through a wall. A cell fits through gaps that a grazer can't. **Settings** can also build a random maze over 50% or 75% of the largest dish.
 
 ## Files
 

@@ -31,7 +31,7 @@ function Host(send,later){const P=BD.P,CODE='GLSFEM';let w=new BD.World(),run=fa
   function near(X,Y,r){let b=null,d=r*r;for(let i=0;i<w.top;i++)if(w.on[i]){const z=BD.miX(w.wx[i]-X)**2+BD.miY(w.wy[i]-Y)**2;if(z<d){d=z;b=w.own[i]}}return b}
   const act={
     set(m){Object.assign(P,m.P);w.setGraz();dirty=true},
-    fresh(m){per=6;cost=1;if(m.walls){BD.setSize(m.walls.w*BD.WS);BD.setWalls(m.walls.g)}w=new BD.World(undefined,m.dna);sel=null;lastHist=-1;dirty=true},
+    fresh(m){per=6;cost=1;if(m.walls){BD.setSize(m.walls.w*BD.WS);BD.setWalls(m.walls.g)}if(m.maze){BD.setSize(P.SIZE);BD.maze(m.maze)}w=new BD.World(undefined,m.dna);sel=null;lastHist=-1;dirty=true},
     // walls: a stretch drawn or erased, or a whole new set of them (undo and clear)
     wall(m){if(w.draw(m.x0,m.y0,m.x1,m.y1,m.r,m.on))dirty=true},
     walls(m){if(m.g&&m.g.length!==BD.WG.length)return;BD.setWalls(m.g);w.squash();dirty=true},

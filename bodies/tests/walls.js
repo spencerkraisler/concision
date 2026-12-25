@@ -22,5 +22,8 @@ function check(w){const S=B.WS,G=B.WG,at=(a,b)=>{if(B.P.WRAP){a=(a+B.WX)%B.WX;b=
 { // all wall, then a new dish
  set({});B.setWalls(new Uint8Array(1e5).fill(1));const w=new B.World(2);for(let i=0;i<100;i++)w.step();if(w.n)bad('life inside rock');B.setWalls(null);const v=new B.World(2);v.draw(50,75,50,75,6,1);for(let i=0;i<5;i++)v.step();const u=new B.World(2);if(!u.n)bad('no start beside a wall');for(let i=0;i<500;i++)u.step();check(u);
  set({SIZE:200});const z=new B.World(2);if(!B.inWall(100,150))bad('walls not kept in a bigger dish')}
+{ // the built-in mazes: one connected room, the right share, and a start in open water
+ for(const share of[.5,.75])for(let k=0;k<6;k++){set({SIZE:300,BODIES:200});B.setSize(300);B.maze(share);const X=B.WX,Y=B.WY,G=B.WG,q=[0],seen=new Uint8Array(X*Y);seen[0]=1;let n=1,open=0;for(const v of G)if(!v)open++;while(q.length){const i=q.pop(),x=i%X;for(const[j,ok]of[[i+1,x<X-1],[i-1,x>0],[i+X,1],[i-X,1]])if(ok&&j>=0&&j<X*Y&&!G[j]&&!seen[j]){seen[j]=1;n++;q.push(j)}}
+  if(n!==open)bad('maze not connected',n+'/'+open);const top=G.indexOf(1)/X|0;if(Math.abs((Y-top)/Y-share)>.02)bad('maze share',(Y-top)/Y);const w=new B.World(k);if(!w.n||w.B[0].y>top*2)bad('start inside the maze');for(let i=0;i<300;i++)w.step();check(w)}B.setWalls(null)}
 console.log('cells pressed over .3 into a wall',(100*deep/cells).toFixed(3)+'%','grazers over .5',(100*gdeep/gz).toFixed(2)+'%');
 console.log('WALL ERRORS',err);
