@@ -1,0 +1,32 @@
+# Bodies: investigation notes
+
+## 2026-12-24: Germ cells split off, and defaults for big bodies
+
+**Change.** A body used to drop a finished egg nearby. Now it has to grow a germ cell at the tip of a limb, pay for it, and split it off into open water.
+
+**Search.** About 190 random settings on a 100-wide dish, two seeds each, 40,000 ticks. Then the best ones for 80,000 ticks, three seeds each. "Size" is the average number of cells per living body at the end.
+
+- Size settled near 25 for most good settings. Differences of 2 or 3 cells are within the noise between seeds.
+- A body stores 2 energy per cell, so the price of a germ cell sets a smallest size that can breed. The first organism gets just enough leaves to afford one, plus one spare.
+- With upkeep .03 and light .08, many dishes died out when germ cells were expensive.
+
+**Undoing one change at a time** (100 wide, cap 75, 60,000 ticks, three seeds; the new defaults gave 26):
+
+| Setting put back | Size |
+| --- | --- |
+| Shell strength 65% | 20 |
+| Germ cell price 3 | 19 |
+| No grazers | 17 |
+| Upkeep 3 | 24 |
+| Light 8 | 27 |
+| Life span 1,000 | 24 |
+
+Only the first three are clearly outside the noise. Without grazers, size was still 12 until late in the run.
+
+**Full dish** (200 wide, cap 200, 80,000 ticks, three new seeds): size 33, 27 and 34, biggest body about 50, no extinctions, about 2.1 ms per tick. A cap of 300 gave size 30 but 9,000 cells and 3.4 ms per tick, so the cap is 200.
+
+**Bug fixed.** A body whose DNA put germ cells first could wait forever for a limb that had not grown yet. It now grows the body instead.
+
+After the snag fix below, two of those seeds gave 27 and 26 at 60,000 ticks (28 to 30 on average at that point before), with 5,200 cells and 1.5 ms per tick. That gap is within the noise.
+
+**Bug fixed.** A fleeing body with a grazer caught between its limbs kept pulling, and joined cells could stretch to 8 apart instead of 1.75. A snagged body now stops swimming until its shape recovers. The most seen since is 3.3, for at most 7 ticks (`tests/stretch.js`).
