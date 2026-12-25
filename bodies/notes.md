@@ -66,3 +66,21 @@ After the snag fix below, two of those seeds gave 27 and 26 at 60,000 ticks (28 
 - Bodies come back almost at once once the grazers are gone.
 - Armor wins the empty water. At the end of the spike, shells were above the control in 15 of 16 halves; at tick 22,000 still in 12 of 16. Hunting cells were below the control in 12 of 16.
 - Body size was no different from the control in the long run.
+
+## 2026-12-24: Open water or a maze
+
+**Question.** Do bodies evolve differently in a dense maze than in open water?
+
+**Method.** `tests/maze.js`. Dish 300 wide, closed edges, body cap 2,000, light 25, room to split off 4.5, grazers 8. The bottom half is a maze with corridors 8 wide, just enough for a grazer (6.8), and five doors. Six seeds, 24,000 ticks; one died out within 2,000 ticks. The control is three seeds with no maze. Averages over ticks 20,000 to 24,000:
+
+| | Open half | Maze half | No maze, top | No maze, bottom |
+| --- | --- | --- | --- | --- |
+| Bodies | 618 | 231 | 645 | 629 |
+| Cells per body | 16.3 | 12.0 | 16.3 | 16.6 |
+| Shells (% of cells) | 27 | 9 | 21 | 28 |
+| Germ cells (% of cells) | 11 | 19 | 13 | 12 |
+| Grazers | 97 | 5 | 62 | 105 |
+
+**Found.** In all five dishes the maze bodies were smaller, had fewer shells and more germ cells. The maze is a refuge: few grazers find their way in, so armor doesn't pay and breeding fast does. Bodies were still spreading through it at 24,000 ticks.
+
+**Changed first.** New grazers used to land anywhere, so a maze filled up with starving ones: about 50 for 200 bodies. Now they arrive only in open water and leave after 1,500 ticks without a catch. In a dish with no walls this changes nothing (same run, bit for bit). Making them arrive next to food instead was tried and dropped: it cut the average size in a normal dish from 20 to 14.

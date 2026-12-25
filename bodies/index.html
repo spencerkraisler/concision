@@ -232,11 +232,13 @@ W.blocked=function(b,n,dx,dy){const G=this.gap;for(let k=0;k<n;k+=3){const u=G[k
   if(!P.WRAP)for(const i of b.c)if(i>=0&&outside(this.x[i]+dx,this.y[i]+dy))return true;
   if(b.wall)for(const i of b.c)if(i>=0&&onWall(this.x[i]+dx,this.y[i]+dy,RC*.8))return true;return false};
 W.gauss=function(){if(this.spare!=null){const s=this.spare;this.spare=null;return s}let u=0;while(!u)u=this.rnd();const r=Math.sqrt(-2*Math.log(u)),a=6.283185307*this.rnd();this.spare=r*Math.sin(a);return r*Math.cos(a)};   // these come in pairs, so keep the second for next time
-// grazers come and go with their food: P.GRAZ of them for every 1,000 cells. Walls keep them where they are, so each room is counted on its own.
-W.setGraz=function(){if(WN&&rooms>1)return this.stock();const n=Math.round(P.GRAZ*this.n/1000);while(this.g.length>n)this.g.pop();while(this.g.length<n){let X,Y,k=0;do{X=this.rnd()*SX;Y=this.rnd()*SY}while(k++<20&&this.near(X,Y));if(WN&&onWall(X,Y,GR))break;this.g.push({x:gX(X),y:gY(Y),a:this.rnd()*6.2832,full:0,off:0,jam:0})}};
-W.stock=function(){const n=new Int32Array(rooms),G=[];for(let i=0;i<this.top;i++)if(this.on[i]){const k=room(this.wx[i],this.wy[i]);if(k>=0)n[k]++}
-  const left=Array.from(n,v=>Math.round(P.GRAZ*v/1000));for(const g of this.g){const k=room(g.x,g.y);if(k>=0&&left[k]>0){left[k]--;G.push(g)}}this.g=G;
-  left.forEach((m,k)=>{for(let z=0,tries=0;z<m&&tries<400;tries++){const X=this.rnd()*SX,Y=this.rnd()*SY;if(room(X,Y)!==k||onWall(X,Y,GR)||(tries<m*20&&this.near(X,Y)))continue;G.push({x:gX(X),y:gY(Y),a:this.rnd()*6.2832,full:0,off:0,jam:0});z++}})};
+// Grazers come and go with their food: P.GRAZ of them for every 1,000 cells, counted room by room, because walls keep them in.
+// A new one arrives at a random spot in open water, not in a tight corridor, so it has to walk into a maze. One that has caught nothing for HUNGRY ticks leaves.
+const HUNGRY=1500;
+W.setGraz=function(){const many=WN&&rooms>1,n=new Int32Array(many?rooms:1),at=many?room:()=>0,G=[],rnd=this.rnd;for(let i=0;i<this.top;i++)if(this.on[i]){const k=at(this.wx[i],this.wy[i]);if(k>=0)n[k]++}
+  const left=Array.from(n,v=>Math.round(P.GRAZ*v/1000));for(const g of this.g){const k=at(g.x,g.y);if(k>=0&&left[k]>0&&this.t-g.fed<HUNGRY){left[k]--;G.push(g)}}
+  let need=left.reduce((s,v)=>s+v,0);const tries=need*40;this.g=G;for(let z=0;z<tries&&need>0;z++){const x=rnd()*SX,y=rnd()*SY,k=at(x,y);if(!(left[k]>0))continue;
+    if(outside(x,y))continue;const X=gX(x),Y=gY(y);if(this.near(X,Y)||(WN&&(onWall(X,Y,GR+3)||at(X,Y)!==k)))continue;G.push({x:X,y:Y,a:rnd()*6.2832,full:0,off:0,jam:0,fed:this.t});left[k]--;need--}};
 W.near=function(X,Y){return this.taken(X,Y,GR+RC,null)};
 // Copy DNA with mistakes. mu is the parent's own mutation chance. Every gene, the germ's included, is changed with chance mu.
 // After each gene a new one is added with chance mu, and each gene is deleted with chance mu.
@@ -311,7 +313,7 @@ W.step=function(){const {x,y,wx,wy,fx,fy,on,ty,oid,own,head,next,used,sole,cd}=t
       if(ty[hit]===2&&rnd()<P.HARD){g.off=P.SULK;g.full=2;g.a=Math.atan2(-hy,-hx)+(rnd()-.5)*1.6}else{   // one bite takes every exposed cell within reach of the mouth; each shell there may still hold
         const X=wx[hit],Y=wy[hit],m=[],n=Math.ceil(P.MOUTH/HS),a0=col(X)+NX,b0=row(Y)+NY;
         for(let v=-n;v<=n;v++)for(let u=-n;u<=n;u++)for(let i=head[WR0[b0+v]+WC[a0+u]];i>=0;i=next[i])if(on[i]){const dx=nX(wx[i]-X),dy=nY(wy[i]-Y);if(i===hit||(dx*dx+dy*dy<P.MOUTH*P.MOUTH&&(!WN||clear(X,Y,dx,dy))&&!(ty[i]===2&&rnd()<P.HARD)))m.push(i,own[i])}
-        for(let k=0;k<m.length;k+=2)if(on[m[k]]&&own[m[k]]===m[k+1]){this.hit(m[k]);this.bitten++}g.full=P.BITE}}
+        for(let k=0;k<m.length;k+=2)if(on[m[k]]&&own[m[k]]===m[k+1]){this.hit(m[k]);this.bitten++}g.full=P.BITE;g.fed=t}}
     else if(hit>=0&&nd<smell){let q=Math.atan2(hy,hx)-g.a;q=Math.atan2(Math.sin(q),Math.cos(q));g.a+=Math.max(-.4,Math.min(.4,q))}
     if(!chew){const X0=g.x,Y0=g.y,u=g.x+P.GSPD*Math.cos(g.a),v=g.y+P.GSPD*Math.sin(g.a);g.x=gX(u);g.y=gY(v);
       // at a drawn wall it slides along toward food, or turns back; one that gets nowhere for a while gives up on that meal
