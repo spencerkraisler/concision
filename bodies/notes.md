@@ -84,3 +84,9 @@ After the snag fix below, two of those seeds gave 27 and 26 at 60,000 ticks (28 
 **Found.** In all five dishes the maze bodies were smaller, had fewer shells and more germ cells. The maze is a refuge: few grazers find their way in, so armor doesn't pay and breeding fast does. Bodies were still spreading through it at 24,000 ticks.
 
 **Changed first.** New grazers used to land anywhere, so a maze filled up with starving ones: about 50 for 200 bodies. Now they arrive only in open water and leave after 1,500 ticks without a catch. In a dish with no walls this changes nothing (same run, bit for bit). Making them arrive next to food instead was tried and dropped: it cut the average size in a normal dish from 20 to 14.
+
+## 2026-12-25: Wider mazes
+
+The 50% and 75% maze buttons now use corridors 16 wide (they were 8) and walls 4 thick (they were 2). The experiment above used the narrow maze in `tests/maze.js`.
+
+**Bugs fixed.** About 1 new maze dish in 40 died out at once: the first body's limb pointed at a wall, so its germ cell had no clear way out. Next to walls, germ cells may now leave at a wider angle, and dishes start farther from walls. After that, 0 of 360 died. A new cell could also grow exactly on the face of a wall.

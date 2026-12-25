@@ -22,22 +22,24 @@ const setWalls=s=>{WG.fill(0);if(s)WG.set(s.subarray(0,WG.length));flagWalls()};
 // draw (on = 1) or erase (on = 0) along a line: every square whose middle is within r of it
 function brush(x0,y0,x1,y1,r,on){const dx=x1-x0,dy=y1-y0,L=dx*dx+dy*dy;let ch=false;for(let b=Math.floor((Math.min(y0,y1)-r)/WS);b<=(Math.max(y0,y1)+r)/WS;b++)for(let a=Math.floor((Math.min(x0,x1)-r)/WS);a<=(Math.max(x0,x1)+r)/WS;a++){
     const X=(a+.5)*WS-x0,Y=(b+.5)*WS-y0,t=L?Math.max(0,Math.min(1,(X*dx+Y*dy)/L)):0,u=X-t*dx,v=Y-t*dy;if(u*u+v*v>r*r)continue;let c=a,d=b;if(P.WRAP){c=((a%WX)+WX)%WX;d=((b%WY)+WY)%WY}else if(a<0||b<0||a>=WX||b>=WY)continue;if(WG[d*WX+c]!==on){WG[d*WX+c]=on;ch=true}}if(ch)flagWalls();return ch}
-// Fill the bottom `share` of the dish with a random maze and leave the rest open. Corridors are 4 squares wide, just enough for a grazer, and walls are 1.
-// It is carved by a random walk that backs up when stuck, so every part can be reached. A few extra gaps make loops, and five doors lead in from the open water.
-function maze(share,rnd=Math.random){const S=5,nx=Math.floor((WX-1)/S),ny=Math.floor((WY*share-1)/S),x0=(WX-nx*S-1)>>1,y0=WY-ny*S-1,g=new Uint8Array(WX*WY),ri=n=>Math.floor(rnd()*n);
-  for(let y=y0;y<WY;y++)for(let x=0;x<WX;x++)if((y-y0)%S===0||x<=x0||x>=x0+nx*S||(x-x0)%S===0)g[y*WX+x]=1;
-  const gap=(i,j,down)=>{for(let k=1;k<S;k++)g[(y0+j*S+(down?S:k))*WX+x0+i*S+(down?k:S)]=0},seen=new Uint8Array(nx*ny),path=[[ri(nx),ri(ny)]];seen[path[0][1]*nx+path[0][0]]=1;
+// Fill the bottom `share` of the dish with a random maze and leave the rest open. Corridors are 8 squares wide (16 units, about two grazers) and walls are 2.
+// It is carved by a random walk that backs up when stuck, so every part can be reached. A few extra gaps make loops, and four doors lead in from the open water.
+function maze(share,rnd=Math.random){const T=2,S=8+T,nx=Math.floor((WX-T)/S),ny=Math.round((WY*share-T)/S),x0=(WX-nx*S-T)>>1,y0=WY-ny*S-T,g=new Uint8Array(WX*WY),ri=n=>Math.floor(rnd()*n);
+  for(let y=y0;y<WY;y++)for(let x=0;x<WX;x++)if((y-y0)%S<T||x<x0+T||x>=x0+nx*S||(x-x0)%S<T)g[y*WX+x]=1;
+  const gap=(i,j,down)=>{for(let k=T;k<S;k++)for(let q=0;q<T;q++)g[(y0+j*S+(down?S+q:k))*WX+x0+i*S+(down?k:S+q)]=0},seen=new Uint8Array(nx*ny),path=[[ri(nx),ri(ny)]];seen[path[0][1]*nx+path[0][0]]=1;
   while(path.length){const[i,j]=path[path.length-1],o=[[1,0],[-1,0],[0,1],[0,-1]].filter(([u,v])=>i+u>=0&&j+v>=0&&i+u<nx&&j+v<ny&&!seen[(j+v)*nx+i+u]);if(!o.length){path.pop();continue}
     const[u,v]=o[ri(o.length)];gap(Math.min(i,i+u),Math.min(j,j+v),v!==0);seen[(j+v)*nx+i+u]=1;path.push([i+u,j+v])}
   for(let k=0;k<nx*ny*.12;k++)gap(ri(nx-1),ri(ny-1),rnd()<.5);
-  for(let d=0;d<5;d++)gap(Math.floor((d+.5)*nx/5),-1,true);setWalls(g)}
+  for(let d=0;d<4;d++)gap(Math.floor((d+.5)*nx/4),-1,true);setWalls(g)}
 // is this square a wall? Is this point inside one?
 const sq=(G,a,b)=>{if(P.WRAP){if(a<0)a+=WX;else if(a>=WX)a-=WX;if(b<0)b+=WY;else if(b>=WY)b-=WY}return a>=0&&b>=0&&a<WX&&b<WY&&G[b*WX+a]===1};
 const inWall=(x,y)=>sq(WG,Math.floor(wrX(x)/WS),Math.floor(wrY(y)/WS)),nearWall=(x,y)=>WF[((y/WS)|0)*WX+((x/WS)|0)]===1;
 // Push a circle of radius r out of the walls it overlaps. The push is left in PX and PY; the answer is whether there was one.
 // Flat sides go first, so a circle slides smoothly along a row of squares instead of catching on their corners.
 function push(x,y,r){const X=x,Y=y;for(let side=1;side>=0;side--)for(let b=Math.floor((y-r)/WS);b<=(y+r)/WS;b++)for(let a=Math.floor((x-r)/WS);a<=(x+r)/WS;a++){if(!sq(WG,a,b))continue;
-    const dx=x-Math.max(a*WS,Math.min(a*WS+WS,x)),dy=y-Math.max(b*WS,Math.min(b*WS+WS,y)),d2=dx*dx+dy*dy;if(d2>=r*r||d2<1e-12||(dx===0||dy===0?1:0)!==side)continue;const d=Math.sqrt(d2),f=(r-d)/d;x+=f*dx;y+=f*dy}PX=x-X;PY=y-Y;return PX!==0||PY!==0}
+    const dx=x-Math.max(a*WS,Math.min(a*WS+WS,x)),dy=y-Math.max(b*WS,Math.min(b*WS+WS,y)),d2=dx*dx+dy*dy;if(d2>=r*r||(dx===0||dy===0?1:0)!==side)continue;
+    if(d2<1e-12){const u=x-(a+.5)*WS,v=y-(b+.5)*WS;if(Math.abs(u)>Math.abs(v))x+=u<0?-r:r;else y+=v<0?-r:r;continue}                  // exactly on the face of a wall
+    const d=Math.sqrt(d2),f=(r-d)/d;x+=f*dx;y+=f*dy}PX=x-X;PY=y-Y;return PX!==0||PY!==0}
 const onWall=(x,y,r)=>inWall(x,y)||push(wrX(x),wrY(y),r);
 // can you see from (x, y) to (x + dx, y + dy), or is a wall in the way?
 const clear=(x,y,dx,dy)=>{const n=Math.ceil(Math.sqrt(dx*dx+dy*dy)/.9);for(let k=1;k<n;k++)if(inWall(x+dx*k/n,y+dy*k/n))return false;return true};
@@ -91,8 +93,8 @@ function World(seed,dna){setSize(P.SIZE);this.rnd=rng(seed==null?Math.random()*4
   this.used=[];this.gap=new Float64Array(256);this.B=[];this.g=[];this.fresh=[];this.dn=this.ds=this.div=0;this.t=0;this.n=0;this.ids=0;this.births=0;this.splits=0;this.aged=0;this.bitten=0;this.starved=0;this.shedN=0;this.regrown=0;this.hist=[];this.every=100;
   this.air=[];{const s=this.open(SX/2,SY/2);if(s)this.egg(dna||start(),s[0],s[1],null)}this.setGraz();this.record()}
 const W=World.prototype,TURN=[0,.65,-.65,1.3,-1.3],TC=TURN.map(Math.cos),TS=TURN.map(Math.sin);
-// a start near (x, y), in the most open water there is: 20 clear of every wall if it can, else less
-W.open=function(x,y){if(!WN)return[x,y];for(const m of[20,10,5,2])for(let r=0;r<SY;r+=1.5)for(let a=0;a<6.28;a+=r?1.5/r:7){const u=x+r*Math.cos(a),v=y+r*Math.sin(a);if(u>2&&v>2&&u<SX-2&&v<SY-2&&!onWall(u,v,m))return[u,v]}return null};
+// a start near (x, y), in the most open water there is: 35 clear of every wall if it can, else less
+W.open=function(x,y){if(!WN)return[x,y];for(const m of[35,20,10,5,2])for(let r=0;r<SY;r+=1.5)for(let a=0;a<6.28;a+=r?1.5/r:7){const u=x+r*Math.cos(a),v=y+r*Math.sin(a);if(u>2&&v>2&&u<SX-2&&v<SY-2&&!onWall(u,v,m))return[u,v]}return null};
 // Draw or erase a stretch of wall. Cells caught under a new wall are crushed, and a grazer is pushed out or, if it doesn't fit, removed.
 W.draw=function(x0,y0,x1,y1,r,on){if(!brush(x0,y0,x1,y1,r,on))return false;this.squash();return true};
 W.squash=function(){const m=[];for(const b of this.B)b.busy=this.t+BUSY;if(!WN)return;for(let i=0;i<this.top;i++)if(this.on[i]&&inWall(this.wx[i],this.wy[i]))m.push(i,this.own[i]);
@@ -112,9 +114,10 @@ W.taken=function(x,y,m,own){if(outside(x,y)||(WN&&onWall(x,y,RC-.05)))return tru
   const f=this.fresh;for(let i=0;i<f.length;i+=3)if((f[i+2]!==own||!own)&&miX(f[i]-x)**2+miY(f[i+1]-y)**2<m2)return true;
   if(!own)for(const b of this.air)if(!b.dead&&b.air>0&&miX(b.tx-x)**2+miY(b.ty-y)**2<m2)return true;                                             // someone is about to land here
   for(const g of this.g){const dx=nX(g.x-x),dy=nY(g.y-y);if(dx*dx+dy*dy<(GR+RC)*(GR+RC))return true}return false};
+// (Where there are walls it may leave at a wider angle, so a limb that points at a wall can still breed.)
 // Try to split off germ cell k: it needs a clear landing spot, P.ROOM away from everything, and a clear path straight out from the body.
 W.split=function(b,k){const pl=b.plan,ux=pl.X[k],uy=pl.Y[k];let ox=0,oy=0;for(const j of pl[k].n)if(b.c[j]>=0){ox+=ux-pl.X[j];oy+=uy-pl.Y[j]}const l=Math.sqrt(ox*ox+oy*oy);if(l<.1)return false;   // boxed in on all sides
-  const i=b.c[k],X0=this.x[i],Y0=this.y[i],turn=(this.rnd()-.5)*1.6,a=Math.atan2(b.Q*ox+b.C*oy,b.C*ox-b.Q*oy)+turn,c=Math.cos(a),s=Math.sin(a),far=P.ROOM+1+this.rnd()*8,X=X0+far*c,Y=Y0+far*s;
+  const i=b.c[k],X0=this.x[i],Y0=this.y[i],turn=(this.rnd()-.5)*(WN?3:1.6),a=Math.atan2(b.Q*ox+b.C*oy,b.C*ox-b.Q*oy)+turn,c=Math.cos(a),s=Math.sin(a),far=P.ROOM+1+this.rnd()*8,X=X0+far*c,Y=Y0+far*s;
   if(this.taken(X,Y,P.ROOM,null))return false;for(const j of b.sl.subarray(0,b.n))if(j!==i&&(this.x[j]-X0)*c+(this.y[j]-Y0)*s>0&&Math.abs((this.y[j]-Y0)*c-(this.x[j]-X0)*s)<1.7)return false;
   for(let d=2;d<far-P.ROOM+1.8;d+=1.8)if(this.taken(X0+d*c,Y0+d*s,1.8,b))return false;
   if(WN)for(let d=.9;d<far;d+=.9)if(onWall(X0+d*c,Y0+d*s,RC-.05))return false;
@@ -136,7 +139,7 @@ const HUNGRY=1500;
 W.setGraz=function(){const many=WN&&rooms>1,n=new Int32Array(many?rooms:1),at=many?room:()=>0,G=[],rnd=this.rnd;for(let i=0;i<this.top;i++)if(this.on[i]){const k=at(this.wx[i],this.wy[i]);if(k>=0)n[k]++}
   const left=Array.from(n,v=>Math.round(P.GRAZ*v/1000));for(const g of this.g){const k=at(g.x,g.y);if(k>=0&&left[k]>0&&this.t-g.fed<HUNGRY){left[k]--;G.push(g)}}
   let need=left.reduce((s,v)=>s+v,0);const tries=need*40;this.g=G;for(let z=0;z<tries&&need>0;z++){const x=rnd()*SX,y=rnd()*SY,k=at(x,y);if(!(left[k]>0))continue;
-    if(outside(x,y))continue;const X=gX(x),Y=gY(y);if(this.near(X,Y)||(WN&&(onWall(X,Y,GR+3)||at(X,Y)!==k)))continue;G.push({x:X,y:Y,a:rnd()*6.2832,full:0,off:0,jam:0,fed:this.t});left[k]--;need--}};
+    if(outside(x,y))continue;const X=gX(x),Y=gY(y);if(this.near(X,Y)||(WN&&(onWall(X,Y,10)||at(X,Y)!==k)))continue;G.push({x:X,y:Y,a:rnd()*6.2832,full:0,off:0,jam:0,fed:this.t});left[k]--;need--}};
 W.near=function(X,Y){return this.taken(X,Y,GR+RC,null)};
 // Copy DNA with mistakes. mu is the parent's own mutation chance. Every gene, the germ's included, is changed with chance mu.
 // After each gene a new one is added with chance mu, and each gene is deleted with chance mu.
