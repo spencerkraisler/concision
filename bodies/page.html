@@ -6,7 +6,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0d1516);--card:light-dark(#f4f5f1,#152123);--ink:light-dark(#122022,#e7efed);--mut:light-dark(#566566,#97a7a7);--line:light-dark(#dfe2dc,#26363a);--done:light-dark(#0b7f86,#3cc7c9);--off:#e1474e;
---C:light-dark(#37474f,#cfd8dc);--G:light-dark(#e0a100,#ffc93c);--L:light-dark(#2f9e5b,#3fb871);--S:light-dark(#7a5c43,#b08a68);--F:light-dark(#2f6fe0,#5b94ff);--E:light-dark(#8a3fc0,#b87aea);--M:light-dark(#d6246e,#ff6ba6);--N:light-dark(#b3bab2,#5f6f70)}
+--C:light-dark(#37474f,#cfd8dc);--G:light-dark(#e0a100,#ffc93c);--L:light-dark(#2f9e5b,#3fb871);--S:light-dark(#7a5c43,#b08a68);--F:light-dark(#2f6fe0,#5b94ff);--E:light-dark(#8a3fc0,#b87aea);--M:light-dark(#d6246e,#ff6ba6);--N:light-dark(#b3bab2,#5f6f70);--W:light-dark(#8b9792,#61716f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Instrument Sans',system-ui,sans-serif;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;overflow-x:clip}
@@ -29,8 +29,8 @@ canvas#port{background:transparent}.key{display:flex;flex-wrap:wrap;gap:4px 14px
 
 <style>
 .wrap{position:relative;width:min(100%,max(240px,calc((100dvh - 197px)*2/3)));margin:0 auto}
-.menus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px auto 0;width:min(100%,max(300px,calc((100dvh - 197px)*2/3)))}.menu{position:relative}
-.menu>button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;white-space:nowrap}.menu>button::after{content:"";width:8px;height:8px;flex:none;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}
+.menus{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:6px;margin:8px auto 0;width:min(100%,max(300px,calc((100dvh - 197px)*2/3)))}.menu{position:relative}
+.menu>button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;white-space:nowrap}.menu>button{padding:0 11px;font-size:14px}#wB{padding:0 11px;font-size:14px}.menu>button span{overflow:hidden;text-overflow:ellipsis}.menus.w{display:flex;gap:6px}.menus.w>button{padding:0 11px;font-size:14px}.menus.w .seg{flex:1}.menu>button::after{content:"";width:8px;height:8px;flex:none;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}
 .pop{position:absolute;bottom:calc(100% + 6px);left:0;right:0;z-index:6;background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:5px;box-shadow:0 6px 22px #0003}
 .pop button{width:100%;border:0;border-radius:10px;background:transparent;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;text-align:left}.pop button[aria-pressed=true]{background:var(--card)}.pop b{font-variant-numeric:tabular-nums}.pop .key{margin:6px 10px 5px}
 #dish{aspect-ratio:2/3;touch-action:none;cursor:pointer;border-radius:12px}#all{position:absolute;top:8px;right:8px;background:var(--bg)}
@@ -38,10 +38,12 @@ canvas#port{background:transparent}.key{display:flex;flex-wrap:wrap;gap:4px 14px
 </style>
 <section id="t-dish">
 <div class="wrap"><canvas id="dish" role="img" tabindex="0" aria-label="Dish of bodies and grazers. Plus and minus zoom, arrow keys move."></canvas><button id="all" hidden>Show all</button><div class="over" id="over" hidden><span>Every body died.</span><button id="again">Start again</button></div></div>
-<div class="menus">
+<div class="menus" id="mM">
 <div class="menu"><button id="mB" aria-expanded="false" aria-controls="mP"></button><div class="pop" id="mP" hidden><div id="mode"></div><div class="key" id="key"></div></div></div>
 <div class="menu"><button id="sB" aria-expanded="false" aria-controls="sP"></button><div class="pop" id="sP" hidden></div></div>
+<button id="wB">Walls</button>
 </div>
+<div class="menus w" id="wM" hidden><div class="seg" id="pen"><button data-v="1" aria-pressed="true">Draw</button><button data-v="0" aria-pressed="false">Erase</button></div><button id="wU" disabled>Undo</button><button id="wC">Clear</button><button id="wD">Done</button></div>
 </section>
 
 <style>
@@ -82,7 +84,7 @@ canvas#port{background:transparent}.key{display:flex;flex-wrap:wrap;gap:4px 14px
 .ctl{padding:10px 0;border-bottom:1px solid var(--line)}.ctl label{display:flex;justify-content:space-between;gap:10px;font-weight:600}.ctl output{font:700 15px 'JetBrains Mono',monospace}.ctl input{width:100%;height:44px;margin:0;accent-color:var(--done)}.ctl p{margin:0;font-size:14px;color:var(--mut)}
 </style>
 <section id="t-set" hidden>
-<div class="ctl"><label id="edL">Dish edges</label><div class="seg" id="edge" role="group" aria-labelledby="edL" style="margin:8px 0"><button data-v="1">Wrap around</button><button data-v="0">Walls</button></div><p>With wrap around, anything that leaves one edge comes back at the opposite edge.</p></div>
+<div class="ctl"><label id="edL">Dish edges</label><div class="seg" id="edge" role="group" aria-labelledby="edL" style="margin:8px 0"><button data-v="1">Wrap around</button><button data-v="0">Closed</button></div><p>With wrap around, anything that leaves one edge comes back at the opposite edge.</p></div>
 <div id="ctls"></div>
 <div class="ctl"><label id="drL">Lineage color drift</label><div class="seg" id="drift" role="group" aria-labelledby="drL" style="margin:8px 0"><button data-v="4">Low</button><button data-v="14">Normal</button><button data-v="30">High</button><button data-v="60">Very high</button></div><p>How far a child's color moves when its DNA changes. Low keeps big families one color. High makes separate lineages easier to tell apart.</p></div>
 <div class="row"><button id="defs">Restore defaults</button><button id="r0">New dish</button></div>
@@ -96,6 +98,7 @@ canvas#port{background:transparent}.key{display:flex;flex-wrap:wrap;gap:4px 14px
 <h2>DNA</h2><p>DNA is a list of genes, and each gene builds one limb. It says which cell to grow, how many in a row, how fast, and where the limb starts: from the core or from any cell of an earlier limb, in any of six directions. A germ gene is simpler: it puts one germ cell at the tip of a limb. If two limbs reach the same spot, the faster one gets it.</p><p>When DNA is copied, each gene has a small chance of being changed, of having a new gene added after it, and of being deleted. Each birth also has that chance of copying a whole string of genes and attaching the copy somewhere else, so a body can repeat a part and then change each copy separately. That chance is inherited and drifts a little each time, so it evolves too.</p><p>Nothing makes a body symmetric, and there is no limit on its size.</p>
 <h2>The dish</h2><p>Tap a body to open its page. Pinch or scroll to zoom in, then drag to move around. The dish wraps around: anything that leaves one edge comes back at the opposite edge. You can switch the edges to solid walls in Settings.</p>
 <h2>Grazers</h2><p>A grazer roams until it smells a cell nearby, then turns and rushes at it. One bite takes a mouthful: the cell it hits and the exposed cells right around it. Then it stops briefly to chew. If it hits a shell and the shell holds, it leaves for a while. Grazers are solid, so outer cells shield inner ones. A new dish has none. They come and go with the amount of food, and they don't evolve.</p>
+<h2>Walls</h2><p>Tap <b>Walls</b> under the dish, then draw with one finger. Two fingers still zoom and move. Nothing can pass, grow, bite, see or smell through a wall. A cell caught under a new wall is crushed. Cells fit through gaps that are too narrow for a grazer. Walls stay when you start a new dish.</p>
 <h2>Fitness</h2><p>Fitness is the number of grandchildren. It keeps rising after a body dies if its children are still breeding. Young bodies show 0 because they have had no time.</p>
 </section>
 </main>
@@ -116,7 +119,7 @@ const save=()=>{try{const o={};for(const c of CT)if(P[c[0]]!==DEF[c[0]])o[c[0]]=
 // what the sim thread last sent: `pic` is the newest picture, `sel` the chosen body
 let pic=null,fresh=false,need=true,waiting=false,V={x:0,y:0,z:1},follow=false,SX=P.SIZE,SY=P.SIZE*1.5,run=!matchMedia('(prefers-reduced-motion:reduce)').matches,spd=6,mode='cell',tab='dish',sel=null,view='plan',step=1,anim=0,C={},frame=0;
 const press=(id,b)=>$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
-const theme=()=>{const e=$('tick'),o=e.style.color;for(const k of['bg','card','ink','mut','line','done','off','C','G','L','S','F','E','M','N']){e.style.color=`var(--${k})`;C[k]=getComputedStyle(e).color}e.style.color=o};
+const theme=()=>{const e=$('tick'),o=e.style.color;for(const k of['bg','card','ink','mut','line','done','off','C','G','L','S','F','E','M','N','W']){e.style.color=`var(--${k})`;C[k]=getComputedStyle(e).color}e.style.color=o};
 const fit=c=>{const d=Math.min(3,devicePixelRatio||1),W=c.clientWidth,H=c.clientHeight;if(c.width!==Math.round(W*d)||c.height!==Math.round(H*d)){c.width=Math.round(W*d);c.height=Math.round(H*d)}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);return[g,W,H]};
 const RS=Array.from({length:21},(_,i)=>`hsl(${48+i/20*137} ${78-i*.4}% ${58-i}%)`),rc=v=>RS[Math.round(Math.max(0,Math.min(1,v))*20)];
 function discs(g,list,r){const by=new Map();for(const a of list){let q=by.get(a[2]);if(!q)by.set(a[2],q=[]);q.push(a)}for(const[c,q]of by){g.fillStyle=c;g.beginPath();for(const a of q){g.moveTo(a[0]+r,a[1]);g.arc(a[0],a[1],r,0,6.2832)}g.fill()}}
@@ -140,6 +143,13 @@ const TC=new Map();function torus(k){let c=TC.get(k);if(c)return c;if(TC.size>20
 const offX=x=>{const d=x-V.x;return pic.WRAP?d-SX*Math.round(d/SX):d},offY=y=>{const d=y-V.y;return pic.WRAP?d-SY*Math.round(d/SY):d};
 function around(x,y,m,f){const xs=[x],ys=[y];if(pic.WRAP){if(x>SX/2-m)xs.push(x-SX);else if(x<m-SX/2)xs.push(x+SX);if(y>SY/2-m)ys.push(y-SY);else if(y<m-SY/2)ys.push(y+SY)}for(const a of xs)for(const b of ys)f(a,b)}
 function clampView(){V.z=Math.min(12,Math.max(1,V.z));if(V.z===1){V.x=SX/2;V.y=SY/2;follow=false}else if(pic&&!pic.WRAP){const w=SX/2/V.z,h=SY/2/V.z;V.x=Math.min(SX-w,Math.max(w,V.x));V.y=Math.min(SY-h,Math.max(h,V.y))}else{V.x=((V.x%SX)+SX)%SX;V.y=((V.y%SY)+SY)%SY}$('all').hidden=V.z===1}
+// Walls: one pixel per square, stretched over the dish without smoothing
+let rock=null,wv=-1,pen=null,undo=[];
+function carve(m){rock={w:m.w,h:m.h,g:m.g,n:0,c:document.createElement('canvas'),ink:''};for(const v of m.g)rock.n+=v}
+function rocks(g,k,hw,hh){if(!rock||!rock.n)return;if(rock.ink!==C.W){rock.ink=C.W;rock.c.width=rock.w;rock.c.height=rock.h;const q=rock.c.getContext('2d'),im=q.createImageData(rock.w,rock.h),px=new Uint32Array(im.data.buffer),c=ink(C.W);for(let i=0;i<px.length;i++)if(rock.g[i])px[i]=c;q.putImageData(im,0,0)}
+  g.imageSmoothingEnabled=false;const s=pic.WRAP&&V.z>1?1:0;for(let b=-s;b<=s;b++)for(let a=-s;a<=s;a++){const x=(a*SX-V.x)*k+hw,y=(b*SY-V.y)*k+hh;if(x<2*hw&&y<2*hh&&x+SX*k>0&&y+SY*k>0)g.drawImage(rock.c,x,y,SX*k,SY*k)}g.imageSmoothingEnabled=true}
+const keepWalls=()=>{try{if(!rock||!rock.n){localStorage.removeItem('bodies-walls');return}const b=new Uint8Array(Math.ceil(rock.g.length/8));rock.g.forEach((v,i)=>{if(v)b[i>>3]|=1<<(i&7)});localStorage.setItem('bodies-walls',JSON.stringify({w:rock.w,h:rock.h,s:btoa(String.fromCharCode(...b))}))}catch(e){}};
+function oldWalls(){try{const o=JSON.parse(localStorage.getItem('bodies-walls'));if(!o||!(o.w>0&&o.w<=400)||o.h!==o.w*1.5)return;const s=atob(o.s),g=new Uint8Array(o.w*o.h);for(let i=0;i<g.length;i++)g[i]=s.charCodeAt(i>>3)>>(i&7)&1;return{w:o.w,g}}catch(e){}}
 function dish(){const[g,W,H]=fit($('dish')),f=pic&&pic.f;g.fillStyle=C.card;g.fillRect(0,0,W,H);if(!f)return;const k=W/SX*V.z,d=g.canvas.width/W,hw=W/2,hh=H/2,mx=hw/k+1,my=hh/k+1;
   if(f.ln&&k>=2.6){g.strokeStyle=C.ink;g.globalAlpha=.55;g.lineWidth=Math.max(1,.5*k);g.beginPath();const l=f.ln;for(let i=0;i<l.length;i+=4){const x=offX(l[i]),y=offY(l[i+1]),u=l[i+2]-l[i],v=l[i+3]-l[i+1];around(x,y,3,(a,b)=>{if(Math.abs(a)>mx+2||Math.abs(b)>my+2)return;g.moveTo(a*k+hw,b*k+hh);g.lineTo((a+u)*k+hw,(b+v)*k+hh)})}g.stroke();g.globalAlpha=1}
   g.setTransform(1,0,0,1,0,0);const r=Math.max(1,Math.round(BD.RC*k*.92*d*4)/4),tones=f.tones?Array.from(f.tones,torus):f.val?RS:['C','L','S','F','E','M','G'].map(c=>C[c]),tiny=!f.ln||k<2.6,kd=k*d,cx=hw*d,cy=hh*d,xy=f.xy,key=f.val||f.ty;if(tiny)pixels(g,f,tones,k*d,r);else if(f.tones){const L=[];for(let i=0;i<f.n;i++)around(offX(xy[i*2]),offY(xy[i*2+1]),1,(a,b)=>{if(Math.abs(a)<mx&&Math.abs(b)<my)L.push([a*kd+cx,b*kd+cy,tones[key[i]].css])});discs(g,L,r)}   // hundreds of colors: draw them color by color
@@ -147,6 +157,7 @@ function dish(){const[g,W,H]=fit($('dish')),f=pic&&pic.f;g.fillStyle=C.card;g.fi
   for(let i=0;i<f.n;i++){const x=offX(xy[i*2]),y=offY(xy[i*2+1]),s=pal[key[i]];if(wr&&(x>ex||x<-ex||y>ey||y<-ey))around(x,y,1,(a,b)=>g.drawImage(s,a*kd+cx-e,b*kd+cy-e));else if(x<mx&&x>-mx&&y<my&&y>-my)g.drawImage(s,x*kd+cx-e,y*kd+cy-e)}}
   g.setTransform(d,0,0,d,0,0);const R=BD.GR*k*.86,q=f.g,hairs=R<7?12:20;g.strokeStyle=g.fillStyle=C.off;g.lineWidth=Math.max(.8,.25*k);
   for(let i=0;i<q.length;i+=3){const an=q[i+2];around(offX(q[i]),offY(q[i+1]),4,(a,b)=>{if(Math.abs(a)>mx+4||Math.abs(b)>my+4)return;const x=a*k+hw,y=b*k+hh;g.beginPath();for(let j=0;j<hairs;j++){const o=an+j*6.2832/hairs,l=1.1+.05*Math.sin(pic.t*.15+j*1.7);g.moveTo(x+R*.9*Math.cos(o),y+R*.9*Math.sin(o));g.lineTo(x+R*l*Math.cos(o+.12),y+R*l*Math.sin(o+.12))}g.stroke();g.globalAlpha=.4;g.beginPath();g.arc(x,y,R*.95,0,7);g.fill();g.globalAlpha=1;g.beginPath();g.arc(x,y,R*.95,0,7);g.stroke();g.beginPath();g.ellipse(x-Math.cos(an)*R*.3,y-Math.sin(an)*R*.3,R*.34,R*.22,an+1.57,0,7);g.fill()})}
+  rocks(g,k,hw,hh);
   if(!pic.WRAP){g.strokeStyle=C.ink;g.lineWidth=4;g.strokeRect((0-V.x)*k+hw,(0-V.y)*k+hh,SX*k,SY*k)}
   if(sel&&!sel.dead)around(offX(sel.x),offY(sel.y),sel.far+3,(a,b)=>{g.strokeStyle=C.ink;g.lineWidth=2.5;g.beginPath();g.arc(a*k+hw,b*k+hh,Math.max(12,(sel.far+2)*k),0,7);g.stroke()})}
 function port(){const[g,W,H]=fit($('port')),pl=sel.plan;if(W<40||H<40)return;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of pl){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)}
@@ -190,23 +201,24 @@ const MO=[['cell','Cell type'],['size','Size'],['fit','Fitness'],['line','Lineag
 try{const v=JSON.parse(localStorage.getItem('bodies-view')||'{}');if(MO.some(m=>m[0]===v.mode))mode=v.mode;if(ST.some(m=>m[0]===v.st))st=v.st}catch(e){}
 const keep=()=>{try{localStorage.setItem('bodies-view',JSON.stringify({mode,st}))}catch(e){}};
 $('mode').innerHTML=MO.map(m=>`<button data-m="${m[0]}">${m[1]}</button>`).join('');$('sP').innerHTML=ST.map(m=>`<button data-s="${m[0]}"><span>${m[1]}</span><b></b></button>`).join('');
-function stats(){const s=pic.s;if(!s)return;for(const m of ST){const v=m[2]?s[m[0]].toFixed(m[2]):s[m[0]].toLocaleString();$('sP').querySelector(`[data-s=${m[0]}] b`).textContent=v;if(m[0]===st)$('sB').textContent=m[1].replace('Average','Avg')+': '+v}}
+function stats(){const s=pic.s;if(!s)return;for(const m of ST){const v=m[2]?s[m[0]].toFixed(m[2]):s[m[0]].toLocaleString();$('sP').querySelector(`[data-s=${m[0]}] b`).textContent=v;if(m[0]===st)$('sB').innerHTML='<span>'+m[1].replace(/^Average (.)/,(_,c)=>c.toUpperCase())+': '+v+'</span>'}}
 const menu=(b,p,on)=>{$(p).hidden=!on;$(b).setAttribute('aria-expanded',on)},shut=()=>{menu('mB','mP',false);menu('sB','sP',false)};
-function picks(){$('mB').textContent='Color: '+MO.find(m=>m[0]===mode)[1];press('mode',$('mode').querySelector(`[data-m=${mode}]`));press('sP',$('sP').querySelector(`[data-s=${st}]`))}
+function picks(){$('mB').innerHTML='<span>Color: '+MO.find(m=>m[0]===mode)[1]+'</span>';press('mode',$('mode').querySelector(`[data-m=${mode}]`));press('sP',$('sP').querySelector(`[data-s=${st}]`))}
 function ui(){$('tick').textContent=pic.t.toLocaleString()+' ticks';$('over').hidden=pic.n>0;$('play').textContent=run?'Pause':'Play';if(tab==='dish')stats()}
 function paint(){if(!pic)return;if(tab==='dish')dish();else if(tab==='org')org();else if(tab==='graphs'&&pic.hist){plot('gA',['avg'],['done']);stack();plot('gK',['kinp'],['done']);plot('gS',['fit'],['done']);plot('gD',['len'],['done']);plot('gV',['div'],['done']);plot('gM',['mup'],['done']);plot('gL',['life'],['done']);plot('gB',['b'],['done']);histo()}ui()}
 // The sim runs on its own thread. The page asks for one picture at a time and draws it, so a slow dish can't freeze scrolling or taps.
 let tell=()=>{};
 function heard(m){if(m.k==='picked'){if(!m.s)return;pick({...m.s,plan:BD.plan(m.s.dna)});if(tab!=='org'){show('org');scrollTo(0,0)}need=fresh=true;return}
   waiting=false;if(m.same){if(pic){pic.t=m.t;pic.rate=m.rate}return}
-  const old=pic;pic=m;if(!m.f&&old)pic.f=old.f;if(!m.hist&&old){pic.hist=old.hist;pic.sizes=old.sizes}
+  if(m.walls){wv=m.wv;carve(m.walls);if(!inked)keepWalls()}const old=pic;pic=m;if(!m.f&&old)pic.f=old.f;if(!m.hist&&old){pic.hist=old.hist;pic.sizes=old.sizes}
   if(m.SX!==SX||!old){SX=m.SX;SY=m.SY;V={x:SX/2,y:SY/2,z:1};clampView()}
   if(m.sel&&sel&&m.sel.id===sel.id)Object.assign(sel,m.sel);if(follow&&sel&&!sel.dead){V.x=sel.x;V.y=sel.y;clampView()}fresh=true}
-function hello(){tell({k:'set',P:{...P}});tell({k:'fresh'});tell({k:'run',on:run,spd});waiting=false;need=true}
+let inked=false;
+function hello(){wv=-1;tell({k:'set',P:{...P}});tell({k:'fresh',walls:oldWalls()});tell({k:'run',on:run,spd});waiting=false;need=true}
 function inPage(){const h=Host(m=>setTimeout(()=>heard(m),0),(f,ms)=>setTimeout(f,ms));tell=m=>h(m);hello()}
 try{const src=$('eng').textContent+'\n'+$('hst').textContent+`\nconst mc=new MessageChannel(),todo=[];mc.port1.onmessage=()=>{const f=todo.shift();if(f)f()};const host=Host((m,t)=>postMessage(m,t||[]),(f,ms)=>{if(ms)setTimeout(f,ms);else{todo.push(f);mc.port2.postMessage(0)}});onmessage=e=>host(e.data);`;
   const wk=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));let ok=false;const give=()=>{if(!ok){ok=true;wk.terminate();inPage()}};wk.onmessage=e=>{ok=true;heard(e.data)};wk.onerror=give;setTimeout(give,4000);tell=m=>wk.postMessage(m);hello()}catch(e){inPage()}
-const ask=()=>{waiting=true;tell({k:'look',tab,mode,links:$('dish').clientWidth/SX*V.z>=2.6,force:need});need=false};
+const ask=()=>{waiting=true;tell({k:'look',tab,mode,links:$('dish').clientWidth/SX*V.z>=2.6,force:need,wv});need=false};
 function loop(){frame++;if(!waiting&&(need||(run&&(tab==='dish'||tab==='org'||frame%15===0))))ask();if(fresh||(anim&&tab==='org')){fresh=false;paint()}requestAnimationFrame(loop)}
 const go=()=>tell({k:'run',on:run,spd});
 function start(d){tell({k:'set',P:{...P}});tell({k:'fresh',dna:d});pick(null);V.z=1;clampView();run=true;go();need=true;show('dish')}
@@ -229,14 +241,23 @@ $('spd').onclick=e=>{const b=e.target.closest('button');if(b){spd=+b.dataset.v;p
 $('play').onclick=()=>{run=!run;go();need=true;paint()};
 $('gp').onclick=()=>{if(anim)anim=0;else{if(step>=sel.plan.length)step=1;anim=1}paint()};$('gs').oninput=e=>{anim=0;step=+e.target.value;paint()};
 document.querySelectorAll('[data-p]').forEach(q=>q.onclick=()=>tell({k:'pick',how:q.dataset.p}));
+// walls: with the pen out, one finger draws or erases, and two fingers still zoom and move
+const send=g=>{tell({k:'walls',g});need=true};
+const pens=on=>{pen=on;$('mM').hidden=on!==null;$('wM').hidden=on===null;$('dish').style.cursor=on===null?'':'crosshair';if(on!==null)press('pen',$('pen').querySelector(`[data-v="${on}"]`));$('wU').disabled=!undo.length};
+const mark=()=>{undo.push(rock?{w:rock.w,g:rock.g.slice()}:null);if(undo.length>30)undo.shift();$('wU').disabled=false};
+$('wB').onclick=()=>{shut();pens(1)};$('wD').onclick=()=>pens(null);$('pen').onclick=e=>{const b=e.target.closest('button');if(b)pens(+b.dataset.v)};
+$('wU').onclick=()=>{let u;do u=undo.pop();while(undo.length&&u&&rock&&u.w!==rock.w);send(u&&rock&&u.w===rock.w?u.g:null);pens(pen)};$('wC').onclick=()=>{if(rock&&rock.n){mark();send(null)}};
 // tap picks a body; drag moves around and pinch or scroll zooms
-{const c=$('dish'),pts=new Map();let moved=0,gapD=0;const at=e=>{const q=c.getBoundingClientRect();return[e.clientX-q.left,e.clientY-q.top,q.width,q.height]},scale=()=>c.clientWidth/SX*V.z;
+{const c=$('dish'),pts=new Map();let moved=0,gapD=0,ink0=null;const at=e=>{const q=c.getBoundingClientRect();return[e.clientX-q.left,e.clientY-q.top,q.width,q.height]},scale=()=>c.clientWidth/SX*V.z;
  const zoom=(f,x,y)=>{const a=scale(),u=(x-c.clientWidth/2)/a+V.x,v=(y-c.clientHeight/2)/a+V.y,z=V.z;V.z=Math.min(12,Math.max(1,V.z*f));if(V.z<1.02)V.z=1;const b=scale();V.x=u-(x-c.clientWidth/2)/b;V.y=v-(y-c.clientHeight/2)/b;clampView();fresh=true;if(z<=3||V.z<=3)need=true};
- c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pts.set(e.pointerId,at(e));if(pts.size===1)moved=0;else{moved=99;const[a,b]=[...pts.values()];gapD=Math.hypot(a[0]-b[0],a[1]-b[1])}};
- c.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;const n=at(e);if(pts.size===1){moved=Math.max(moved,0)+Math.hypot(n[0]-o[0],n[1]-o[1]);pts.set(e.pointerId,n);if(moved>8&&V.z>1){follow=false;V.x-=(n[0]-o[0])/scale();V.y-=(n[1]-o[1])/scale();clampView();fresh=true}}
+ // a stroke starts once the finger has moved a little, so the first finger of a pinch leaves no mark
+ const spot=o=>{const k=scale();return[(o[0]-o[2]/2)/k+V.x,(o[1]-o[3]/2)/k+V.y]},stroke=(a,b)=>{const[x0,y0]=spot(a),[x1,y1]=spot(b);tell({k:'wall',x0,y0,x1,y1,r:pen?2:4,on:pen});need=true},lift=()=>{if(inked){inked=false;keepWalls()}};
+ c.onpointerdown=e=>{ink0=null;c.setPointerCapture(e.pointerId);pts.set(e.pointerId,at(e));if(pts.size===1)moved=0;else{moved=99;const[a,b]=[...pts.values()];gapD=Math.hypot(a[0]-b[0],a[1]-b[1])}};
+ c.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;const n=at(e);if(pen!==null&&pts.size===1){if(moved===99)return;if(!ink0)ink0=o;moved=Math.max(moved,Math.hypot(n[0]-ink0[0],n[1]-ink0[1]));if(!inked){if(moved<6)return;inked=true;mark();stroke(ink0,n)}else stroke(o,n);pts.set(e.pointerId,n);return}
+  if(pts.size===1){moved=Math.max(moved,0)+Math.hypot(n[0]-o[0],n[1]-o[1]);pts.set(e.pointerId,n);if(moved>8&&V.z>1){follow=false;V.x-=(n[0]-o[0])/scale();V.y-=(n[1]-o[1])/scale();clampView();fresh=true}}
   else{const old=[...pts.values()],mx=(old[0][0]+old[1][0])/2,my=(old[0][1]+old[1][1])/2;pts.set(e.pointerId,n);const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;follow=false;V.x-=(x-mx)/scale();V.y-=(y-my)/scale();if(gapD>0&&d>0)zoom(d/gapD,x,y);gapD=d}};
- c.onpointerup=e=>{const o=pts.get(e.pointerId);pts.delete(e.pointerId);if(!o||moved>8||pts.size)return;if(hush){hush=false;return}const k=scale(),x=(o[0]-o[2]/2)/k+V.x,y=(o[1]-o[3]/2)/k+V.y;tell({k:'tap',x:((x%SX)+SX)%SX,y:((y%SY)+SY)%SY,r:Math.max(3,18/k)})};
- c.onpointercancel=e=>pts.delete(e.pointerId);c.addEventListener('wheel',e=>{e.preventDefault();const o=at(e);zoom(Math.exp(-e.deltaY*.002),o[0],o[1])},{passive:false});
+ c.onpointerup=e=>{const o=pts.get(e.pointerId);pts.delete(e.pointerId);if(inked){lift();return}if(!o||moved>8||pts.size)return;if(hush){hush=false;return}if(pen!==null){mark();stroke(o,o);return}const k=scale(),x=(o[0]-o[2]/2)/k+V.x,y=(o[1]-o[3]/2)/k+V.y;tell({k:'tap',x:((x%SX)+SX)%SX,y:((y%SY)+SY)%SY,r:Math.max(3,18/k)})};
+ c.onpointercancel=e=>{pts.delete(e.pointerId);lift()};c.addEventListener('wheel',e=>{e.preventDefault();const o=at(e);zoom(Math.exp(-e.deltaY*.002),o[0],o[1])},{passive:false});
  c.onkeydown=e=>{const s=30/scale(),m={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];if(e.key==='+'||e.key==='=')zoom(1.4,c.clientWidth/2,c.clientHeight/2);else if(e.key==='-')zoom(1/1.4,c.clientWidth/2,c.clientHeight/2);else if(m&&V.z>1){follow=false;V.x+=m[0];V.y+=m[1];clampView();fresh=true}else return;e.preventDefault()}}
 const re=()=>{theme();stamps.clear();inks.clear();paint()};new MutationObserver(re).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',re);addEventListener('resize',paint);
 theme();sync();key();picks();requestAnimationFrame(loop);

@@ -29,6 +29,10 @@ One job per cell.
 
 Grazers roam the dish and bite cells off. They don't evolve. Life span, mutation chance and kin limit are part of the DNA or inherited with it, so they evolve.
 
+## Walls
+
+Tap **Walls** under the dish to draw or erase them. Nothing passes, grows, bites, sees or smells through a wall. A cell fits through gaps that a grazer can't.
+
 ## Files
 
 | File | What it is |
@@ -54,5 +58,7 @@ node div.js                      # DNA distance and diversity
 node crush.js                    # overlap between bodies and grazers
 node stretch.js                  # how far joined cells get pulled apart
 node traj.js 60000 3 GERM=3      # average size over time for some settings
+node walls.js                    # nothing gets into or through a wall
 python3 ui.py                    # the page, in Chrome through Playwright
+python3 walls_ui.py              # the wall pen
 ```

@@ -7,12 +7,33 @@ let SX=0,SY=0,HX2=0,HY2=0,NX=0,NY=0,HS=0,CX=0,CY=0,MAX=0,NB=null,WC=null,WR0=nul
 // P.SIZE is the dish width; the height is one and a half times that. Boxes are a little wider than one cell, so touching cells are always in neighboring boxes.
 function setSize(w){SX=w;SY=w*1.5;HX2=SX/2;HY2=SY/2;NX=Math.floor(SX/2.42);NY=Math.floor(SY/2.42);CX=SX/NX;CY=SY/NY;HS=Math.min(CX,CY);MAX=Math.ceil(SX*SY/3);NB=new Int32Array(NX*NY*4);WC=Int32Array.from({length:3*NX},(_,i)=>i%NX);WR0=Int32Array.from({length:3*NY},(_,i)=>i%NY*NX);   // WC and WR0 wrap a column or a row without dividing
   
-  for(let b=0;b<NY;b++)for(let a=0;a<NX;a++){const h=(b*NX+a)*4,e=(a+1)%NX,o=(a+NX-1)%NX,d=(b+1)%NY*NX;NB[h]=b*NX+e;NB[h+1]=d+o;NB[h+2]=d+a;NB[h+3]=d+e}}
-setSize(P.SIZE);
+  for(let b=0;b<NY;b++)for(let a=0;a<NX;a++){const h=(b*NX+a)*4,e=(a+1)%NX,o=(a+NX-1)%NX,d=(b+1)%NY*NX;NB[h]=b*NX+e;NB[h+1]=d+o;NB[h+2]=d+a;NB[h+3]=d+e}sizeWalls()}
+// Walls drawn by hand live on their own grid of squares, WS wide. WN is how many squares are walls, and WF marks every square within two of one,
+// so anything out in the open can skip the wall checks. wallV goes up with every change.
+const WS=2;let WX=0,WY=0,WG=null,WF=null,WN=0,wallV=0,PX=0,PY=0;
+// a dish of another size keeps its walls, centered, and loses the ones that no longer fit
+function sizeWalls(){const a=Math.round(SX/WS),b=Math.round(SY/WS);if(a===WX&&b===WY)return;const old=WG,ox=WX,oy=WY;WX=a;WY=b;WG=new Uint8Array(a*b);WF=new Uint8Array(a*b);if(old&&WN){const u=(a-ox)>>1,v=(b-oy)>>1;for(let y=0;y<oy;y++)for(let x=0;x<ox;x++)if(old[y*ox+x]&&x+u>=0&&x+u<a&&y+v>=0&&y+v<b)WG[(y+v)*a+x+u]=1}flagWalls()}
+function flagWalls(){WN=0;WF.fill(0);const w=P.WRAP;for(let y=0;y<WY;y++)for(let x=0;x<WX;x++)if(WG[y*WX+x]){WN++;for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){let a=x+u,b=y+v;if(w){a=(a+WX)%WX;b=(b+WY)%WY}else if(a<0||b<0||a>=WX||b>=WY)continue;WF[b*WX+a]=1}}wallV++}
+const setWalls=s=>{WG.fill(0);if(s)WG.set(s.subarray(0,WG.length));flagWalls()};
+// draw (on = 1) or erase (on = 0) along a line: every square whose middle is within r of it
+function brush(x0,y0,x1,y1,r,on){const dx=x1-x0,dy=y1-y0,L=dx*dx+dy*dy;let ch=false;for(let b=Math.floor((Math.min(y0,y1)-r)/WS);b<=(Math.max(y0,y1)+r)/WS;b++)for(let a=Math.floor((Math.min(x0,x1)-r)/WS);a<=(Math.max(x0,x1)+r)/WS;a++){
+    const X=(a+.5)*WS-x0,Y=(b+.5)*WS-y0,t=L?Math.max(0,Math.min(1,(X*dx+Y*dy)/L)):0,u=X-t*dx,v=Y-t*dy;if(u*u+v*v>r*r)continue;let c=a,d=b;if(P.WRAP){c=((a%WX)+WX)%WX;d=((b%WY)+WY)%WY}else if(a<0||b<0||a>=WX||b>=WY)continue;if(WG[d*WX+c]!==on){WG[d*WX+c]=on;ch=true}}if(ch)flagWalls();return ch}
+// is this square a wall? Is this point inside one?
+const sq=(G,a,b)=>{if(P.WRAP){if(a<0)a+=WX;else if(a>=WX)a-=WX;if(b<0)b+=WY;else if(b>=WY)b-=WY}return a>=0&&b>=0&&a<WX&&b<WY&&G[b*WX+a]===1};
+const inWall=(x,y)=>sq(WG,Math.floor(wrX(x)/WS),Math.floor(wrY(y)/WS)),nearWall=(x,y)=>WF[((y/WS)|0)*WX+((x/WS)|0)]===1;
+// Push a circle of radius r out of the walls it overlaps. The push is left in PX and PY; the answer is whether there was one.
+// Flat sides go first, so a circle slides smoothly along a row of squares instead of catching on their corners.
+function push(x,y,r){const X=x,Y=y;for(let side=1;side>=0;side--)for(let b=Math.floor((y-r)/WS);b<=(y+r)/WS;b++)for(let a=Math.floor((x-r)/WS);a<=(x+r)/WS;a++){if(!sq(WG,a,b))continue;
+    const dx=x-Math.max(a*WS,Math.min(a*WS+WS,x)),dy=y-Math.max(b*WS,Math.min(b*WS+WS,y)),d2=dx*dx+dy*dy;if(d2>=r*r||d2<1e-12||(dx===0||dy===0?1:0)!==side)continue;const d=Math.sqrt(d2),f=(r-d)/d;x+=f*dx;y+=f*dy}PX=x-X;PY=y-Y;return PX!==0||PY!==0}
+const onWall=(x,y,r)=>inWall(x,y)||push(wrX(x),wrY(y),r);
+// can you see from (x, y) to (x + dx, y + dy), or is a wall in the way?
+const clear=(x,y,dx,dy)=>{const n=Math.ceil(Math.sqrt(dx*dx+dy*dy)/.9);for(let k=1;k<n;k++)if(inWall(x+dx*k/n,y+dy*k/n))return false;return true};
+let OX=new Float64Array(64),OY=new Float64Array(64);   // where a body's cells were before a move
 // With P.WRAP on, the edges join up: wrX and wrY bring a position back inside, miX and miY give the shortest way round.
 // With it off, the edges are walls: positions stop at the edge and distances are plain.
 const wrX=v=>{if(P.WRAP){while(v<0)v+=SX;while(v>=SX)v-=SX;return v}return v<0?0:v>=SX?SX-1e-6:v},wrY=v=>{if(P.WRAP){while(v<0)v+=SY;while(v>=SY)v-=SY;return v}return v<0?0:v>=SY?SY-1e-6:v};
 const miX=d=>P.WRAP?d-SX*Math.round(d/SX):d,miY=d=>P.WRAP?d-SY*Math.round(d/SY):d;
+setSize(P.SIZE);
 // the same for two positions already inside, which is most of the work, so it is kept cheap
 const nX=d=>P.WRAP?(d>HX2?d-SX:d<-HX2?d+SX:d):d,nY=d=>P.WRAP?(d>HY2?d-SY:d<-HY2?d+SY:d):d;
 const col=X=>{const a=(X/CX)|0;return a>=NX?NX-1:a},row=Y=>{const b=(Y/CY)|0;return b>=NY?NY-1:b};
@@ -55,10 +76,25 @@ function World(seed,dna){setSize(P.SIZE);this.rnd=rng(seed==null?Math.random()*4
   this.next=new Int32Array(MAX);this.free=[];for(let i=MAX-1;i>=0;i--)this.free.push(i);this.top=0;
   this.head=new Int32Array(NX*NY).fill(-1);this.sole=new Int32Array(NX*NY);   // sole: the one body in a box, or -1 if several share it
   this.used=[];this.gap=new Float64Array(256);this.B=[];this.g=[];this.fresh=[];this.dn=this.ds=this.div=0;this.t=0;this.n=0;this.ids=0;this.births=0;this.splits=0;this.aged=0;this.bitten=0;this.starved=0;this.shedN=0;this.regrown=0;this.hist=[];this.every=100;
-  this.air=[];this.egg(dna||start(),SX/2,SY/2,null);this.setGraz();this.record()}
+  this.air=[];{const s=this.open(SX/2,SY/2);if(s)this.egg(dna||start(),s[0],s[1],null)}this.setGraz();this.record()}
 const W=World.prototype,TURN=[0,.65,-.65,1.3,-1.3],TC=TURN.map(Math.cos),TS=TURN.map(Math.sin);
+// the open spot nearest to (x, y)
+W.open=function(x,y){if(!WN)return[x,y];for(let r=0;r<SY;r+=1.5)for(let a=0;a<6.28;a+=r?1.5/r:7){const u=x+r*Math.cos(a),v=y+r*Math.sin(a);if(u>2&&v>2&&u<SX-2&&v<SY-2&&!onWall(u,v,2))return[u,v]}return null};
+// Draw or erase a stretch of wall. Cells caught under a new wall are crushed, and a grazer is pushed out or, if it doesn't fit, removed.
+W.draw=function(x0,y0,x1,y1,r,on){if(!brush(x0,y0,x1,y1,r,on))return false;this.squash();return true};
+W.squash=function(){const m=[];for(const b of this.B)b.busy=this.t+BUSY;if(!WN)return;for(let i=0;i<this.top;i++)if(this.on[i]&&inWall(this.wx[i],this.wy[i]))m.push(i,this.own[i]);
+  for(let k=0;k<m.length;k+=2)if(this.on[m[k]]&&this.own[m[k]]===m[k+1])this.hit(m[k]);this.B=this.B.filter(b=>!b.dead);this.air=this.air.filter(b=>!b.dead);
+  this.g=this.g.filter(g=>{if(inWall(g.x,g.y))return false;gOut(g);gOut(g);return !onWall(g.x,g.y,GR-.4)})};
+const gOut=g=>{if(!push(g.x,g.y,GR))return false;const u=PX,v=PY;if(inWall(g.x+u,g.y+v))return false;g.x=gX(g.x+u);g.y=gY(g.y+v);PX=u;PY=v;return true};
+// After a body has moved: keep it out of the walls. First the whole body shifts back, so it keeps its shape; then each cell that is still caught
+// is stopped on its own. No cell ever crosses a wall, because one that would end up inside or beyond it goes back to where it was.
+W.hold=function(b,n){const {x,y,wx,wy}=this,sl=b.sl;let x0=0,x1=0,y0=0,y1=0;
+  for(let q=0;q<n;q++){const i=sl[q];let u,v;if(inWall(x[i],y[i])){u=OX[q]-x[i];v=OY[q]-y[i]}else if(push(x[i],y[i],RC)){u=PX;v=PY}else continue;if(u<x0)x0=u;if(u>x1)x1=u;if(v<y0)y0=v;if(v>y1)y1=v}
+  const sx=x0+x1,sy=y0+y1;for(let q=0;q<n;q++){const i=sl[q],a=OX[q],c=OY[q],bad=(u,v)=>inWall(u,v)||(Math.abs(u-a)+Math.abs(v-c)>1&&!clear(a,c,u-a,v-c));let u=x[i]+sx,v=y[i]+sy;
+    if(bad(u,v)){if(!bad(u,c))v=c;else if(!bad(a,v))u=a;else{u=a;v=c}}if(push(u,v,RC)){const h=u+PX,k=v+PY;if(bad(h,k)){u=a;v=c}else{u=h;v=k}}
+    if(!P.WRAP){u=Math.min(SX-RC,Math.max(RC,u));v=Math.min(SY-RC,Math.max(RC,v))}x[i]=u;y[i]=v;wx[i]=wrX(u);wy[i]=wrY(v)}};
 // true if (x, y) is through a wall, or anything is within m of it: a grazer, or a cell of a body other than `own`
-W.taken=function(x,y,m,own){if(outside(x,y))return true;x=wrX(x);y=wrY(y);const {wx,wy,on,oid,head,next}=this,n=Math.ceil(m/HS),a0=col(x)+NX,b0=row(y)+NY,m2=m*m,me=own?own.id:0;
+W.taken=function(x,y,m,own){if(outside(x,y)||(WN&&onWall(x,y,RC-.05)))return true;x=wrX(x);y=wrY(y);const {wx,wy,on,oid,head,next}=this,n=Math.ceil(m/HS),a0=col(x)+NX,b0=row(y)+NY,m2=m*m,me=own?own.id:0;
   for(let r=0;r<=n;r++)for(let b=-r;b<=r;b++){const l=WR0[b0+b],s=b===-r||b===r?1:2*r;for(let a=-r;a<=r;a+=s||1)for(let i=head[l+WC[a0+a]];i>=0;i=next[i])if(on[i]&&oid[i]!==me){const dx=nX(wx[i]-x),dy=nY(wy[i]-y);if(dx*dx+dy*dy<m2)return true}}
   const f=this.fresh;for(let i=0;i<f.length;i+=3)if((f[i+2]!==own||!own)&&miX(f[i]-x)**2+miY(f[i+1]-y)**2<m2)return true;
   if(!own)for(const b of this.air)if(!b.dead&&b.air>0&&miX(b.tx-x)**2+miY(b.ty-y)**2<m2)return true;                                             // someone is about to land here
@@ -68,6 +104,7 @@ W.split=function(b,k){const pl=b.plan,ux=pl.X[k],uy=pl.Y[k];let ox=0,oy=0;for(co
   const i=b.c[k],X0=this.x[i],Y0=this.y[i],turn=(this.rnd()-.5)*1.6,a=Math.atan2(b.Q*ox+b.C*oy,b.C*ox-b.Q*oy)+turn,c=Math.cos(a),s=Math.sin(a),far=P.ROOM+1+this.rnd()*8,X=X0+far*c,Y=Y0+far*s;
   if(this.taken(X,Y,P.ROOM,null))return false;for(const j of b.sl.subarray(0,b.n))if(j!==i&&(this.x[j]-X0)*c+(this.y[j]-Y0)*s>0&&Math.abs((this.y[j]-Y0)*c-(this.x[j]-X0)*s)<1.7)return false;
   for(let d=2;d<far-P.ROOM+1.8;d+=1.8)if(this.taken(X0+d*c,Y0+d*s,1.8,b))return false;
+  if(WN)for(let d=.9;d<far;d+=.9)if(onWall(X0+d*c,Y0+d*s,RC-.05))return false;
   this.lose(i);this.tally(b);b.egg=0;b.goal=-1;b.rec.kids++;if(b.rec.par)b.rec.par.gk++;const o=this.egg(this.mutate(b.dna,b.mu),wrX(X0),wrY(Y0),b);o.air=Math.ceil(far/DRIFT);o.ux=c*far/o.air;o.uy=s*far/o.air;o.tx=wrX(X);o.ty=wrY(Y);this.air.push(o);this.splits++;return true};
 // Collect every cell of another body that this one could run into within one move of length v, as pairs of offsets. Usually there are none.
 W.scan=function(b,v){const {wx,wy,on,oid,head,next,sole}=this,rim=b.rim,E=b.edge,me=b.id|0,m=v+1.77,m2=m*m,ix=1/CX,iy=1/CY,nx=NX,ny=NY,cols=WC,rows=WR0;let G=this.gap,n=0;
@@ -77,10 +114,11 @@ W.scan=function(b,v){const {wx,wy,on,oid,head,next,sole}=this,rim=b.rim,E=b.edge
   return n};
 // true if moving by (dx, dy) would bring a cell up against a wall, or closer than touching to something found by scan
 W.blocked=function(b,n,dx,dy){const G=this.gap;for(let k=0;k<n;k+=3){const u=G[k]-dx,v=G[k+1]-dy,q=u*u+v*v;if(q<3.1&&q<G[k+2])return true}
-  if(!P.WRAP)for(const i of b.c)if(i>=0&&outside(this.x[i]+dx,this.y[i]+dy))return true;return false};
+  if(!P.WRAP)for(const i of b.c)if(i>=0&&outside(this.x[i]+dx,this.y[i]+dy))return true;
+  if(b.wall)for(const i of b.c)if(i>=0&&onWall(this.x[i]+dx,this.y[i]+dy,RC*.8))return true;return false};
 W.gauss=function(){if(this.spare!=null){const s=this.spare;this.spare=null;return s}let u=0;while(!u)u=this.rnd();const r=Math.sqrt(-2*Math.log(u)),a=6.283185307*this.rnd();this.spare=r*Math.sin(a);return r*Math.cos(a)};   // these come in pairs, so keep the second for next time
 // grazers come and go with their food: P.GRAZ of them for every 1,000 cells
-W.setGraz=function(){const n=Math.round(P.GRAZ*this.n/1000);while(this.g.length>n)this.g.pop();while(this.g.length<n){let X,Y,k=0;do{X=this.rnd()*SX;Y=this.rnd()*SY}while(k++<20&&this.near(X,Y));this.g.push({x:gX(X),y:gY(Y),a:this.rnd()*6.2832,full:0,off:0})}};
+W.setGraz=function(){const n=Math.round(P.GRAZ*this.n/1000);while(this.g.length>n)this.g.pop();while(this.g.length<n){let X,Y,k=0;do{X=this.rnd()*SX;Y=this.rnd()*SY}while(k++<20&&this.near(X,Y));if(WN&&onWall(X,Y,GR))break;this.g.push({x:gX(X),y:gY(Y),a:this.rnd()*6.2832,full:0,off:0,jam:0})}};
 W.near=function(X,Y){return this.taken(X,Y,GR+RC,null)};
 // Copy DNA with mistakes. mu is the parent's own mutation chance. Every gene, the germ's included, is changed with chance mu.
 // After each gene a new one is added with chance mu, and each gene is deleted with chance mu.
@@ -102,7 +140,7 @@ W.editGene=function(G,i,host,spot){const r=this.rnd,ri=n=>Math.floor(r()*n),g=G[
   else{g[3]=host(G,i);g[4]=spot(G,g[3])}};                       // moves to another limb
 // Lineage color, as in Nature: two angles on a torus. hue is the color itself; tone moves lightness and strength together.
 // A child whose DNA changed takes one random step in each, up to P.HSTEP degrees either way. An exact copy keeps its parent's color.
-W.egg=function(d,x,y,mom){const drift=a=>d===mom.dna?a:(a+(this.rnd()-.5)*2*P.HSTEP+360)%360,p=plan(d),b={id:++this.ids,dna:d,plan:p,c:new Int32Array(p.length).fill(-1),n:0,E:p.D[1],egg:0,phi:this.rnd()*6.2832,x,y,gen:mom?mom.gen+1:0,mu:Math.min(.5,Math.max(P.MUMIN,mom?mom.mu*Math.exp(P.DRIFT*this.gauss()):P.MU)),mom:mom?mom.id:0,hue:mom?drift(mom.hue):145,tone:mom?drift(mom.tone):0,age:0,rec:{kids:0,gk:0,par:mom?mom.rec:null},regrown:0,eats:0,born:this.t,wait:0,flee:0,inc:0,out:0,had:new Uint8Array(p.length),busy:this.t+BUSY,idle:0,again:0,dir:null,bent:0,air:0,goal:-1,C:1,Q:0,dead:false};
+W.egg=function(d,x,y,mom){const drift=a=>d===mom.dna?a:(a+(this.rnd()-.5)*2*P.HSTEP+360)%360,p=plan(d),b={id:++this.ids,dna:d,plan:p,c:new Int32Array(p.length).fill(-1),n:0,E:p.D[1],egg:0,phi:this.rnd()*6.2832,x,y,gen:mom?mom.gen+1:0,mu:Math.min(.5,Math.max(P.MUMIN,mom?mom.mu*Math.exp(P.DRIFT*this.gauss()):P.MU)),mom:mom?mom.id:0,hue:mom?drift(mom.hue):145,tone:mom?drift(mom.tone):0,age:0,rec:{kids:0,gk:0,par:mom?mom.rec:null},regrown:0,eats:0,born:this.t,wait:0,flee:0,inc:0,out:0,had:new Uint8Array(p.length),busy:this.t+BUSY,idle:0,again:0,dir:null,bent:0,wall:false,air:0,goal:-1,C:1,Q:0,dead:false};
   this.B.push(b);this.put(b,0,x,y);this.births++;return b};
 W.put=function(b,k,x,y){if(!this.free.length)return false;const i=this.free.pop();if(i>=this.top)this.top=i+1;if(!P.WRAP){x=Math.min(SX-RC,Math.max(RC,x));y=Math.min(SY-RC,Math.max(RC,y))}this.x[i]=x;this.y[i]=y;this.wx[i]=wrX(x);this.wy[i]=wrY(y);this.fx[i]=this.fy[i]=0;this.on[i]=1;this.cd[i]=0;this.own[i]=b;this.oid[i]=b.id;this.ty[i]=b.plan.T[k];this.part[i]=k;b.c[k]=i;b.n++;this.n++;this.tally(b);return true};
 // recount a body after it gains or loses a cell: how many of each type, where its middle is in the plan, and how far out it reaches
@@ -123,7 +161,7 @@ W.shed=function(b){const pl=b.plan,cut=k=>{const s=new Set([0]),q=[0];while(q.le
   let pick=-1;for(let k=pl.length-1;k>0;k--)if(b.c[k]>=0&&!cut(k)){if(pl[k].t!=='L'){pick=k;break}if(pick<0)pick=k}
   this.lose(b.c[pick]);this.shedN++;this.tally(b);return .4*cellCost(pl,pick)};
 W.step=function(){const {x,y,wx,wy,fx,fy,on,ty,oid,own,head,next,used,sole,cd}=this,rnd=this.rnd,T=this.top,t=this.t,WR=P.WRAP,reach=GR+RC;this.fresh.length=0;
-  if(this.wrap!==WR){this.wrap=WR;for(let i=0;i<T;i++)if(on[i]){wx[i]=wrX(x[i]);wy[i]=wrY(y[i])}for(const b of this.B)b.busy=t+BUSY}      // the edges were switched: every body has to notice at once
+  if(this.wrap!==WR){this.wrap=WR;flagWalls();for(let i=0;i<T;i++)if(on[i]){wx[i]=wrX(x[i]);wy[i]=wrY(y[i])}for(const b of this.B)b.busy=t+BUSY}      // the edges were switched: every body has to notice at once
   // sort cells into the search grid; only boxes used last time need clearing
   for(let k=0;k<used.length;k++)head[used[k]]=-1;used.length=0;
   for(let i=0;i<T;i++)if(on[i]){fx[i]=fy[i]=0;const h=row(wy[i])*NX+col(wx[i]),j=head[h];if(j<0){used.push(h);sole[h]=oid[i]}else if(sole[h]!==oid[i])sole[h]=-1;next[i]=j;head[h]=i}
@@ -146,15 +184,18 @@ W.step=function(){const {x,y,wx,wy,fx,fy,on,ty,oid,own,head,next,used,sole,cd}=t
   for(const g of this.g){g.x=gX(g.x);g.y=gY(g.y);if(g.full>0)g.full--;if(g.off>0)g.off--;g.a+=.12*this.gauss();
     const chew=g.full>0;let hit=-1,nd=1e9,hx=0,hy=0;
     if(!chew&&!g.off){const a0=col(g.x)+NX,b0=row(g.y)+NY;                       // look outward ring by ring and stop once nothing farther out can be nearer
-      for(let r=0;r<=rings&&nd>(r-1)*(r-1)*HS*HS*(r>0?1:0);r++)for(let v=-r;v<=r;v++){const l=WR0[b0+v],s=v===-r||v===r?1:2*r||1;for(let u=-r;u<=r;u+=s)for(let i=head[l+WC[a0+u]];i>=0;i=next[i])if(on[i]){const dx=nX(wx[i]-g.x),dy=nY(wy[i]-g.y),d=dx*dx+dy*dy;if(d<nd){nd=d;hit=i;hx=dx;hy=dy}}}}
+      for(let r=0;r<=rings&&nd>(r-1)*(r-1)*HS*HS*(r>0?1:0);r++)for(let v=-r;v<=r;v++){const l=WR0[b0+v],s=v===-r||v===r?1:2*r||1;for(let u=-r;u<=r;u+=s)for(let i=head[l+WC[a0+u]];i>=0;i=next[i])if(on[i]){const dx=nX(wx[i]-g.x),dy=nY(wy[i]-g.y),d=dx*dx+dy*dy;if(d<nd&&(!WN||clear(g.x,g.y,dx,dy))){nd=d;hit=i;hx=dx;hy=dy}}}}
     nd=Math.sqrt(nd);
     if(hit>=0&&nd<reach+.15){const o=own[hit],ox=miX(o.x-g.x),oy=miY(o.y-g.y),q=Math.sqrt(ox*ox+oy*oy)||1;if(o.F){o.dir=[ox/q,oy/q];o.flee=40}
       if(ty[hit]===2&&rnd()<P.HARD){g.off=P.SULK;g.full=2;g.a=Math.atan2(-hy,-hx)+(rnd()-.5)*1.6}else{   // one bite takes every exposed cell within reach of the mouth; each shell there may still hold
         const X=wx[hit],Y=wy[hit],m=[],n=Math.ceil(P.MOUTH/HS),a0=col(X)+NX,b0=row(Y)+NY;
-        for(let v=-n;v<=n;v++)for(let u=-n;u<=n;u++)for(let i=head[WR0[b0+v]+WC[a0+u]];i>=0;i=next[i])if(on[i]){const dx=nX(wx[i]-X),dy=nY(wy[i]-Y);if(i===hit||(dx*dx+dy*dy<P.MOUTH*P.MOUTH&&!(ty[i]===2&&rnd()<P.HARD)))m.push(i,own[i])}
+        for(let v=-n;v<=n;v++)for(let u=-n;u<=n;u++)for(let i=head[WR0[b0+v]+WC[a0+u]];i>=0;i=next[i])if(on[i]){const dx=nX(wx[i]-X),dy=nY(wy[i]-Y);if(i===hit||(dx*dx+dy*dy<P.MOUTH*P.MOUTH&&(!WN||clear(X,Y,dx,dy))&&!(ty[i]===2&&rnd()<P.HARD)))m.push(i,own[i])}
         for(let k=0;k<m.length;k+=2)if(on[m[k]]&&own[m[k]]===m[k+1]){this.hit(m[k]);this.bitten++}g.full=P.BITE}}
     else if(hit>=0&&nd<smell){let q=Math.atan2(hy,hx)-g.a;q=Math.atan2(Math.sin(q),Math.cos(q));g.a+=Math.max(-.4,Math.min(.4,q))}
-    if(!chew){const u=g.x+P.GSPD*Math.cos(g.a),v=g.y+P.GSPD*Math.sin(g.a);g.x=gX(u);g.y=gY(v);if(!WR&&(g.x!==u||g.y!==v))g.a=Math.atan2(SY/2-g.y,SX/2-g.x)+(rnd()-.5)*2.4}}   // turn back from a wall
+    if(!chew){const X0=g.x,Y0=g.y,u=g.x+P.GSPD*Math.cos(g.a),v=g.y+P.GSPD*Math.sin(g.a);g.x=gX(u);g.y=gY(v);
+      // at a drawn wall it slides along toward food, or turns back; one that gets nowhere for a while gives up on that meal
+      if(WN&&gOut(g)){const away=Math.atan2(PY,PX);if(hit<0||nd>=smell)g.a=away+(rnd()-.5)*2.4;else if(nX(g.x-X0)**2+nY(g.y-Y0)**2>.09*P.GSPD*P.GSPD)g.jam=0;else if(++g.jam>15){g.jam=0;g.off=P.SULK;g.a=away+(rnd()-.5)*1.6}}
+      if(!WR&&(g.x!==u||g.y!==v))g.a=Math.atan2(SY/2-g.y,SX/2-g.x)+(rnd()-.5)*2.4}}   // turn back from a wall
   // bodies: earn, pay, steer, hold shape, then grow the next part
   const Bs=this.B,n0=Bs.length,ready=[];for(let z=0;z<n0;z++){const b=Bs[z];if(b.dead)continue;b.age++;const pl=b.plan,D=pl.D,n=b.n,c=b.c,N=c.length;
     if(b.age>=D[3]){this.aged++;this.die(b);continue}
@@ -173,11 +214,12 @@ W.step=function(){const {x,y,wx,wy,fx,fy,on,ty,oid,own,head,next,used,sole,cd}=t
       if(n>1){let u=0,v=0;for(let q=0;q<n;q++){const i=sl[q],k=sk[q],ax=X[k]-px,ay=Y[k]-py,dx=x[i]-cx,dy=y[i]-cy;u+=ax*dx+ay*dy;v+=ax*dy-ay*dx}const l=Math.sqrt(u*u+v*v)||1;C=u/l;Q=v/l}    // best-fitting turn
       {const e=.03*noise*this.gauss(),l=Math.sqrt(1+e*e),q=(C-e*Q)/l;Q=(Q+e*C)/l;C=q;if(n===1)b.phi=Math.atan2(Q,C)}
       let mx=.22*noise*this.gauss(),my=.22*noise*this.gauss();b.C=C;b.Q=Q;if(air){b.air--;mx=b.ux;my=b.uy}                                    // a loose germ cell drifts to its landing spot, at no cost
+      b.wall=false;if(WN){if(OX.length<n){OX=new Float64Array(n*2);OY=new Float64Array(n*2)}for(let q=0;q<n;q++){const i=sl[q];OX[q]=x[i];OY[q]=y[i];if(!b.wall&&nearWall(wx[i],wy[i]))b.wall=true}}
       if(swim&&b.bent<1){const v=Math.min(P.VMAX,P.SWIM*b.F/n);let ux=b.dir[0],uy=b.dir[1];
         if(!WR){let hx=0,hy=0;for(const i of c)if(i>=0){if(x[i]+v*ux<RC||x[i]+v*ux>SX-RC)hx=1;if(y[i]+v*uy<RC||y[i]+v*uy>SY-RC)hy=1}   // heading into a wall: slide along it
           if(hx&&!hy){ux=0;uy=uy<0?-1:1}else if(hy&&!hx){uy=0;ux=ux<0?-1:1}}
         // take the clearest heading: straight on, else veer up to 75 degrees either way, else slow down. Look around once, then try each heading against that.
-        const near=this.scan(b,v);if(!near&&WR){mx+=v*ux;my+=v*uy}
+        const near=this.scan(b,v);if(!near&&WR&&!b.wall){mx+=v*ux;my+=v*uy}
         else{let go=false;for(let h=v;h>v/5&&!go;h/=2)for(let q=0;q<5;q++){const dx=h*(TC[q]*ux-TS[q]*uy),dy=h*(TS[q]*ux+TC[q]*uy);if(!this.blocked(b,near,dx,dy)){mx+=dx;my+=dy;go=true;break}}}
         out+=.006*b.F}
       let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,bent=0;                    // bent: how far (squared) the worst cell is from its place; a snagged body stops swimming until its shape recovers
@@ -185,7 +227,8 @@ W.step=function(){const {x,y,wx,wy,fx,fy,on,ty,oid,own,head,next,used,sole,cd}=t
         const ex=cx+C*ax-Q*ay-x[i],ey=cy+Q*ax+C*ay-y[i],e=ex*ex+ey*ey,u=x[i]+vx+mx+.35*ex,w=y[i]+vy+my+.35*ey;if(e>bent)bent=e;x[i]=u;y[i]=w;if(WR){wx[i]=u>=0&&u<SX?u:wrX(u);wy[i]=w>=0&&w<SY?w:wrY(w)}else{if(u<x0)x0=u;if(u>x1)x1=u;if(w<y0)y0=w;if(w>y1)y1=w}}
       b.bent=bent;
       if(!WR){const sx=x0<RC?RC-x0:x1>SX-RC?SX-RC-x1:0,sy=y0<RC?RC-y0:y1>SY-RC?SY-RC-y1:0;                 // a wall pushes the whole body back, so it keeps its shape
-        for(const i of c)if(i>=0){x[i]=wx[i]=Math.min(SX-RC,Math.max(RC,x[i]+sx));y[i]=wy[i]=Math.min(SY-RC,Math.max(RC,y[i]+sy))}}}
+        for(const i of c)if(i>=0){x[i]=wx[i]=Math.min(SX-RC,Math.max(RC,x[i]+sx));y[i]=wy[i]=Math.min(SY-RC,Math.max(RC,y[i]+sy))}}
+      if(b.wall)this.hold(b,n)}
     b.inc=inc;b.out=out;b.E+=inc-out;
     // out of energy: use up the energy set aside, then its own cells, and die when only the core is left
     if(b.E<0){if(b.egg>0){b.egg+=b.E;b.E=0;if(b.egg<0){b.E=b.egg;b.egg=0}}
@@ -220,9 +263,9 @@ W.step=function(){const {x,y,wx,wy,fx,fy,on,ty,oid,own,head,next,used,sole,cd}=t
   for(let a=0;a<G.length;a++){const g=G[a];for(let b=a+1;b<G.length;b++){const dx=nX(G[b].x-g.x);if(dx>8||dx<-8)continue;const dy=nY(G[b].y-g.y);if(dx*dx+dy*dy<64)GG.push(g,G[b])}
     const a0=col(g.x)+NX,b0=row(g.y)+NY;for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++)for(let i=head[WR0[b0+v]+WC[a0+u]];i>=0;i=next[i])if(on[i]){const dx=nX(wx[i]-g.x),dy=nY(wy[i]-g.y);if(dx*dx+dy*dy<far2)GC.push(g,i)}}
   for(let it=0,moved=true;it<3&&moved;it++){moved=false;
-    for(let q=0;q<GG.length;q+=2){const g=GG[q],o=GG[q+1],dx=nX(o.x-g.x),dy=nY(o.y-g.y),z=dx*dx+dy*dy;if(z>=4*GR*GR)continue;moved=true;const d=Math.sqrt(z)||1e-3,f=.5*(2*GR-d)/d;g.x=gX(g.x-f*dx);g.y=gY(g.y-f*dy);o.x=gX(o.x+f*dx);o.y=gY(o.y+f*dy)}
-    for(let q=0;q<GC.length;q+=2){const g=GC[q],i=GC[q+1],dx=nX(wx[i]-g.x),dy=nY(wy[i]-g.y),z=dx*dx+dy*dy;if(z>=reach*reach)continue;moved=true;const d=Math.sqrt(z)||1e-3,f=.5*(reach-d)/d;g.x=gX(g.x-f*dx);g.y=gY(g.y-f*dy);
-      x[i]+=f*dx;y[i]+=f*dy;if(!WR){x[i]=Math.min(SX-RC,Math.max(RC,x[i]));y[i]=Math.min(SY-RC,Math.max(RC,y[i]))}wx[i]=wrX(x[i]);wy[i]=wrY(y[i]);own[i].busy=t+BUSY}}
+    for(let q=0;q<GG.length;q+=2){const g=GG[q],o=GG[q+1],dx=nX(o.x-g.x),dy=nY(o.y-g.y),z=dx*dx+dy*dy;if(z>=4*GR*GR)continue;moved=true;const d=Math.sqrt(z)||1e-3,f=.5*(2*GR-d)/d;g.x=gX(g.x-f*dx);g.y=gY(g.y-f*dy);o.x=gX(o.x+f*dx);o.y=gY(o.y+f*dy);if(WN){gOut(g);gOut(o)}}
+    for(let q=0;q<GC.length;q+=2){const g=GC[q],i=GC[q+1],dx=nX(wx[i]-g.x),dy=nY(wy[i]-g.y),z=dx*dx+dy*dy;if(z>=reach*reach)continue;moved=true;const d=Math.sqrt(z)||1e-3,f=.5*(reach-d)/d;g.x=gX(g.x-f*dx);g.y=gY(g.y-f*dy);if(WN)gOut(g);
+      x[i]+=f*dx;y[i]+=f*dy;if(WN){if(inWall(x[i],y[i])){x[i]-=f*dx;y[i]-=f*dy}else if(push(x[i],y[i],RC)&&!inWall(x[i]+PX,y[i]+PY)){x[i]+=PX;y[i]+=PY}}if(!WR){x[i]=Math.min(SX-RC,Math.max(RC,x[i]));y[i]=Math.min(SY-RC,Math.max(RC,y[i]))}wx[i]=wrX(x[i]);wy[i]=wrY(y[i]);own[i].busy=t+BUSY}}
   let k=0;for(let i=0;i<Bs.length;i++)if(!Bs[i].dead)Bs[k++]=Bs[i];Bs.length=k;if(this.air.length)this.air=this.air.filter(b=>!b.dead&&b.air>0);while(this.top>0&&!on[this.top-1])this.top--;
   this.sample();
   this.t++;if(this.t%this.every===0)this.record()};
@@ -232,9 +275,9 @@ W.gapOf=function(a,b){if(a===b)return 0;const k=a.id<b.id?a.id*67108864+b.id:b.i
 W.spares=function(a,b){return this.gapOf(a.plan,b.plan)<=a.plan.D[4]};
 // An eye picks one heading. First, away from the nearest grazer. Next, a body with mouths heads for the nearest body it would bite,
 // and one without heads away from the nearest body that would bite it.
-W.look=function(b){let d0=P.SEE,bx=0,by=0;for(const g of this.g){const dx=nX(g.x-b.x),dy=nY(g.y-b.y),d=Math.sqrt(dx*dx+dy*dy)-GR;if(d<d0){d0=d;bx=-dx;by=-dy}}
+W.look=function(b){let d0=P.SEE,bx=0,by=0;for(const g of this.g){const dx=nX(g.x-b.x),dy=nY(g.y-b.y),d=Math.sqrt(dx*dx+dy*dy)-GR;if(d<d0&&(!WN||clear(b.x,b.y,dx,dy))){d0=d;bx=-dx;by=-dy}}
   if(d0===P.SEE){const hunt=b.k[5]>0,s=hunt?1:-1,B=this.B;for(let i=0;i<B.length;i++){const o=B[i];if(o===b||o.dead||(!hunt&&!o.k[5]))continue;const dx=nX(o.x-b.x);if(dx>40||dx<-40)continue;const dy=nY(o.y-b.y),d=Math.sqrt(dx*dx+dy*dy)-o.far-b.far;
-    if(d<d0&&!(hunt?this.spares(b,o):this.spares(o,b))){d0=d;bx=s*dx;by=s*dy}}}
+    if(d<d0&&!(hunt?this.spares(b,o):this.spares(o,b))&&(!WN||clear(b.x,b.y,dx,dy))){d0=d;bx=s*dx;by=s*dy}}}
   const l=Math.sqrt(bx*bx+by*by);b.dir=l?[bx/l,by/l]:null};
 W.stats=function(){const o={t:this.t,g:this.g.length,n:this.n,b:this.B.length,avg:0,big:0,len:0,fit:0,mu:0,life:0,kin:0,p:[0,0,0,0,0,0,0]};for(const c of TR)o[c]=0;
   for(const b of this.B){if(b.n>o.big)o.big=b.n;o.len+=b.plan.use.length;o.mu+=b.mu;o.life+=b.plan.D[3];o.fit+=b.rec.gk;const k=b.k;if(k[1])o.L++;if(k[2])o.S++;if(k[3])o.F++;if(k[4])o.E++;if(k[5])o.M++;if(k[6])o.G++;o.kin+=b.plan.D[4];if(b.n===1)o.p[6]++;else for(let i=0;i<7;i++)o.p[i]+=k[i]}
@@ -257,5 +300,5 @@ const distance=(A,B)=>gap(A,flat(A),B,flat(B));
 W.sample=function(){const N=this.B.length;if(N<2){this.dn=this.ds=0;this.div=0;return}for(let k=0;k<4;k++){const i=Math.floor(this.rnd()*N);let j=Math.floor(this.rnd()*(N-1));if(j>=i)j++;const a=this.B[i].plan,b=this.B[j].plan;this.ds+=a===b?0:gap(a.D,a.genes,b.D,b.genes);this.dn++}};
 W.diversity=function(){const B=this.B,N=B.length;let s=0;for(let i=0;i<N;i++)for(let j=i+1;j<N;j++)if(B[i].plan!==B[j].plan)s+=gap(B[i].plan.D,B[i].plan.genes,B[j].plan.D,B[j].plan.genes);return N<2?0:2*s/(N*(N-1))};
 W.record=function(){const o=this.stats();if(this.dn>=400){this.div=100*this.ds/this.dn;this.dn=this.ds=0}o.div=this.div;this.hist.push(o);if(this.hist.length>600){this.hist=this.hist.filter((_,i)=>i%2===0);this.every*=2}};
-return{get SX(){return SX},get SY(){return SY},get MAX(){return MAX},setSize,wrX,wrY,miX,miY,P,RC,GR,COST,germCost,start,NAME,TR,World,grow,plan,distance}})();
+return{get SX(){return SX},get SY(){return SY},get MAX(){return MAX},setSize,setWalls,inWall,WS,get WX(){return WX},get WY(){return WY},get WG(){return WG},get wallV(){return wallV},wrX,wrY,miX,miY,P,RC,GR,COST,germCost,start,NAME,TR,World,grow,plan,distance}})();
 if(typeof module!=='undefined')module.exports=BD;

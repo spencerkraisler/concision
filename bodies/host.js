@@ -31,13 +31,17 @@ function Host(send,later){const P=BD.P,CODE='GLSFEM';let w=new BD.World(),run=fa
   function near(X,Y,r){let b=null,d=r*r;for(let i=0;i<w.top;i++)if(w.on[i]){const z=BD.miX(w.wx[i]-X)**2+BD.miY(w.wy[i]-Y)**2;if(z<d){d=z;b=w.own[i]}}return b}
   const act={
     set(m){Object.assign(P,m.P);w.setGraz();dirty=true},
-    fresh(m){per=6;cost=1;w=new BD.World(undefined,m.dna);sel=null;lastHist=-1;dirty=true},
+    fresh(m){per=6;cost=1;if(m.walls){BD.setSize(m.walls.w*BD.WS);BD.setWalls(m.walls.g)}w=new BD.World(undefined,m.dna);sel=null;lastHist=-1;dirty=true},
+    // walls: a stretch drawn or erased, or a whole new set of them (undo and clear)
+    wall(m){if(w.draw(m.x0,m.y0,m.x1,m.y1,m.r,m.on))dirty=true},
+    walls(m){if(m.g&&m.g.length!==BD.WG.length)return;BD.setWalls(m.g);w.squash();dirty=true},
     run(m){run=m.on;spd=m.spd;was=now();rt=was;rn=0},
     pick(m){sel=pickers[m.how]();send({k:'picked',s:info(sel,true)})},
     tap(m){const b=near(m.x,m.y,m.r);if(b){sel=b;send({k:'picked',s:info(b,true)})}},
     // the page asks for one picture at a time, only when it has drawn the last one
     look(m){const on=m.tab==='dish'||m.tab==='org',t0=now();if(on&&live)advance();live=on;seen=t0;const o={k:'pic',t:w.t,n:w.n,rate,SX:BD.SX,SY:BD.SY,WRAP:P.WRAP};if(w.t===sentT&&!dirty&&!m.force){o.same=true;send(o);return}
       sentT=w.t;dirty=false;const out=[];o.s=w.stats();if(m.tab==='dish'){o.f=frame(m);out.push(o.f.xy.buffer,o.f.ty.buffer,o.f.g.buffer);if(o.f.val)out.push(o.f.val.buffer);if(o.f.tones)out.push(o.f.tones.buffer);if(o.f.ln)out.push(o.f.ln.buffer)}
+      if(m.wv!==BD.wallV){o.wv=BD.wallV;o.walls={w:BD.WX,h:BD.WY,g:BD.WG.slice()}}
       if(sel)o.sel=info(sel);
       if(m.tab==='graphs'){o.hist=w.hist;const E=[1,2,4,8,16,32,64],q=E.map(()=>0);for(const b of w.B){let j=6;while(b.n<E[j])j--;q[j]++}o.sizes=q}
       send(o,out)}};
